@@ -101,6 +101,7 @@ public:
     void    reopenSerialPort(void);
     void    reopenPort(void);
     void    closeSerialPort();
+    void    releaseModemLines(void);
     void    waitforline(int timeout);
     char    getchar(void);
     void    GetADCbuffer(quint16 *ADCbuffer, int NumSamples);

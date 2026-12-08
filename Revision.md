@@ -586,3 +586,13 @@
 //	    clicked, is disabled during the search, and pollLoop() waits. ECHO,FALSE
 //	    is sent without a reply check, so GAACE_Core devices (GAACE Gateway)
 //	    that NAK it no longer show an error.
+//	9.) Serial ports: RTS, then DTR, are dropped before every close
+//	    (Comms::releaseModemLines, called from isMIPS(), isAMPS(),
+//	    closeSerialPort(), reopenSerialPort() and reopenPort()). ESP32-S3
+//	    devices on native USB (USB Serial/JTAG, e.g. the Vacuum-Gauge) reset
+//	    in hardware when RTS=1 and DTR=0; close() dropping both lines could pass
+//	    through that state, so Find MIPS and Connect, or a disconnect, reset
+//	    the gauge (blank display, not found). The S3 has no bit to disable this
+//	    reset, so the host avoids it. MIPS (Due/Teensy) ignore RTS and DTR low
+//	    at 115200 does not start the Due bootloader. The probes' repeated
+//	    close() calls are reduced to one.

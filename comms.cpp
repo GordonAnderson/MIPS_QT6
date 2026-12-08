@@ -1350,9 +1350,7 @@ bool Comms::isAMPS(QString port, QString baud)
         res = SendMessage("GVER\n");
         SendString("RTM,ON\n");
         QApplication::processEvents(QEventLoop::AllEvents, 100);
-        serial->close();
-        serial->close();
-        serial->close();
+        releaseModemLines();
         serial->close();
         serial->clearError();
         QApplication::processEvents(QEventLoop::AllEvents, 100);
@@ -1398,9 +1396,7 @@ bool Comms::isMIPS(QString port)
         res = SendMessage("GVER\n");
         SendString("ECHO,FALSE\n");
         QApplication::processEvents(QEventLoop::AllEvents, 100);
-        serial->close();
-        serial->close();
-        serial->close();
+        releaseModemLines();
         serial->close();
         serial->clearError();
         QApplication::processEvents(QEventLoop::AllEvents, 100);
@@ -1428,6 +1424,7 @@ void Comms::msDelay(int ms)
 void Comms::reopenSerialPort(void)
 {
     if(!serial->isOpen()) return;
+    releaseModemLines();
     serial->close();
     msDelay(250);
     serial->open(QIODevice::ReadWrite);
@@ -1463,6 +1460,7 @@ void Comms::reopenPort(void)
     }
     else
     {
+        releaseModemLines();
         serial->close();
         msDelay(250);
         serial->open(QIODevice::ReadWrite);
@@ -1507,11 +1505,30 @@ bool Comms::openSerialPort()
     return false;
 }
 
+/*! \brief Comms::releaseModemLines
+ * Drops RTS, then DTR, before a serial port is closed.
+ * ESP32-S3 boards on native USB (USB Serial/JTAG, e.g. the Vacuum-Gauge) reset
+ * in hardware when RTS=1 and DTR=0. Letting close() drop both lines lets the
+ * host pass through that state, so the board resets (or sticks in its ROM
+ * download mode) and its display goes blank. Dropping RTS first, while DTR is
+ * still high, goes 1,1 -> DTR=1,RTS=0 -> 0,0 and never enters the reset state.
+ * MIPS (Due/Teensy) ignore RTS, and DTR low at 115200 does not start the Due
+ * bootloader (that needs the 1200 baud touch), so MIPS is unaffected.
+ */
+void Comms::releaseModemLines(void)
+{
+    if(!serial || !serial->isOpen()) return;
+    if(serial->flowControl() != QSerialPort::HardwareControl)
+        serial->setRequestToSend(false);
+    serial->setDataTerminalReady(false);
+}
+
 /*! \brief Comms::closeSerialPort
  * Closes the serial port and disconnects the error-occurred signal handler.
  */
 void Comms::closeSerialPort()
 {
+    releaseModemLines();
     serial->close();
     if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + " Closed!",2000);
     else sb->showMessage("Closed!",2000);
