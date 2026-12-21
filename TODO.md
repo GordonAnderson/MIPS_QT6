@@ -41,3 +41,12 @@ Open items for the MIPS host application. Completed items move to `Revision.md` 
   - Test: a cfg whose StartUp loops on `mips.Command(...)` with no `msDelay`; open a child panel, close it,
     close the parent, with and without a MIPS connected. Also close during a scan, and during Cal mode in
     QUAD.cfg.
+
+## Control panel
+
+- [ ] **Make Ccontrol ComboBoxes wider** (requested 2026-12-20). The combo box is a fixed 70 px wide
+  (`ccontrol.cpp`, `Ctype == "ComboBox"`: `comboBox->setGeometry(70, 0, 70, 21)`, units label at 150,
+  frame 241 px), which cuts off longer entries. Options: a wider default (e.g. 100 to 120 px, moving the
+  units label and growing the frame to match), and/or an optional width from the cfg, like the `StringL`
+  type that widens LineEdits. Check existing panels (Multi-MIPS.cfg, QUAD.cfg, MIPS_Demo.cfg) for controls
+  placed right of a ComboBox that a wider default would overlap.
