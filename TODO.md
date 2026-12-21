@@ -17,7 +17,7 @@ Open items for the MIPS host application. Completed items move to `Revision.md` 
   - Most likely with a script that never ends (an endless `while(true)` in StartUp, as the old QUAD.cfg had),
     but any long script (Cal mode, a scan, a sweep) can be caught by a panel close. Deleting a child panel
     (`Cpanels[i]->cp`) first makes the close longer, which may be why the child panel made it show up.
-  - Workaround in place: QUAD.cfg (QuadCount/Test/QUAD_panel) no longer loops in StartUp; a hidden CallOnUpdate
+  - Workaround in place: QUAD.cfg (Products/MIPS/RFquad/ControlPanels) no longer loops in StartUp; a hidden CallOnUpdate
     Monitor script does that work in short runs.
   - Proposed fix: first thing in `ControlPanel::~ControlPanel()`, before `Command("On exit")` and before
     anything is deleted, interrupt every script and keep servicing their calls until all have stopped, with a
