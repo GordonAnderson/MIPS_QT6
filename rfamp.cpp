@@ -225,6 +225,7 @@ QString RFamp::ProcessCommand(QString cmd)
     if(resList.count() == 2)
     {
         if(cmd.startsWith(title + ".RF settings.Enable"))       cb = ui->chkSRFAENA_ON_OFF;
+        if(cmd.startsWith(title + ".Mass filter.DC power supply enable")) cb = ui->chkSDCPWR_ON_OFF;
         if(cmd.startsWith(title + ".RF settings.Open loop"))    rb = ui->rbSRFAMOD_OPEN;
         if(cmd.startsWith(title + ".RF settings.Closed loop"))  rb = ui->rbSRFAMOD_CLOSED;
         if(cmd.startsWith(title + ".RF settings.Frequency"))    le = ui->leSRFAFREQ;
@@ -233,7 +234,7 @@ QString RFamp::ProcessCommand(QString cmd)
         if(cmd.startsWith(title + ".Mass filter.Ro"))           le = ui->leSRFAR0;
         if(cmd.startsWith(title + ".Mass filter.k"))            le = ui->leSRFAK;
         if(cmd.startsWith(title + ".Mass filter.Resolving DC")) le = ui->leSRFARDC;
-        if(cmd.startsWith(title + ".Mass filter.Pole Bias"))    le = ui->leGFRAVPPB;
+        if(cmd.startsWith(title + ".Mass filter.Pole Bias"))    le = ui->leSRFAPB;
         if(cmd.startsWith(title + ".Mass filter.Resolution"))   le = ui->leSRFARES;
         if(cmd.startsWith(title + ".Mass filter.m/z"))          le = ui->leSRFAMZ;
 

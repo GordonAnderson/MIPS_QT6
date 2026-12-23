@@ -596,3 +596,8 @@
 //	    reset, so the host avoids it. MIPS (Due/Teensy) ignore RTS and DTR low
 //	    at 115200 does not start the Due bootloader. The probes' repeated
 //	    close() calls are reduced to one.
+//	10.) RF amp tab scripting (RFamp::ProcessCommand): "<title>.Mass filter.DC
+//	    power supply enable=TRUE/FALSE" now sets the DC power checkbox, which
+//	    sends SDCPWR,ON/OFF (it could only be read before). "<title>.Mass
+//	    filter.Pole Bias=<V>" wrote into the RF- readback box (leGFRAVPPB) and
+//	    sent nothing; it now sets the Pole Bias field and sends SRFAPB.
