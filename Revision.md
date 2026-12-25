@@ -611,3 +611,7 @@
 //	    but is not that name (e.g. "Mode.xyz", or reading a control "Mode2" when
 //	    a ComboBox is named "Mode") read past the end of a list and could crash.
 //	    It now returns "?".
+//	13.) About box: the version line also shows the GitHub commit the application
+//	    was built from, e.g. "Version 2.25-dev (commit 99cd028)", so -dev builds
+//	    with the same version number can be told apart. MIPS.pro takes it from
+//	    GITHUB_SHA, which GitHub Actions sets; other builds show "local build".

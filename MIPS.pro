@@ -14,6 +14,10 @@ greaterThan(QT_MAJOR_VERSION, 5): QT += qml
 QT       += serialbus serialport widgets
 APP_VERSION = 2.25-dev
 DEFINES += APP_VERSION=\\\"$$APP_VERSION\\\"
+# GitHub Actions sets GITHUB_SHA to the commit being built; the About box shows it.
+# It is not set on a local build, which the About box shows as "local build".
+BUILD_COMMIT = $$(GITHUB_SHA)
+!isEmpty(BUILD_COMMIT): DEFINES += BUILD_COMMIT=\\\"$$BUILD_COMMIT\\\"
 # Development builds find gsc.py (the Device Scripts compiler) in the source tree.
 DEFINES += GSC_SOURCE_DIR=\\\"$$PWD/tools/gsc\\\"
 win32:RC_ICONS += GAACElogo.ico

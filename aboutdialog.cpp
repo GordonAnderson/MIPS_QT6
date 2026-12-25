@@ -38,7 +38,14 @@ AboutDialog::AboutDialog(QWidget *parent) :
     // APP_VERSION is defined in MIPS.pro:
     //   DEFINES += APP_VERSION=\\\"2.22\\\"
 #ifdef APP_VERSION
-    ui->lblVersion->setText(QString("Version %1").arg(APP_VERSION));
+    // BUILD_COMMIT is defined only when GitHub Actions builds the application. It
+    // tells apart -dev builds, which all have the same version number.
+#ifdef BUILD_COMMIT
+    QString build = QString("commit %1").arg(QString(BUILD_COMMIT).left(7));
+#else
+    QString build = "local build";
+#endif
+    ui->lblVersion->setText(QString("Version %1   (%2)").arg(APP_VERSION, build));
 #else
     ui->lblVersion->setText("Version (unknown — define APP_VERSION in MIPS.pro)");
 #endif
