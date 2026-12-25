@@ -601,3 +601,13 @@
 //	    sends SDCPWR,ON/OFF (it could only be read before). "<title>.Mass
 //	    filter.Pole Bias=<V>" wrote into the RF- readback box (leGFRAVPPB) and
 //	    sent nothing; it now sets the Pole Bias field and sends SRFAPB.
+//	11.) Control panel scripting (Ccontrol::ProcessCommand): "<title>.width=<n>"
+//	    sets the width in pixels (20 to 2000) of the control's combo box, line
+//	    edit, check box or button; "<title>.width" returns it. With a setpoint
+//	    and a readback, each gets the width. The readback and units label move
+//	    to stay right of the field. The width is not saved in the cfg file, set
+//	    it in the StartUp script. Default layouts are unchanged.
+//	12.) Fixed: a command without "=" that starts with a Ccontrol ComboBox's name
+//	    but is not that name (e.g. "Mode.xyz", or reading a control "Mode2" when
+//	    a ComboBox is named "Mode") read past the end of a list and could crash.
+//	    It now returns "?".

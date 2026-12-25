@@ -395,6 +395,43 @@ void Ccontrol::SetList(QString strOptions)
     }
 }
 
+// fieldWidth — returns the width in pixels of the control's active field.
+int Ccontrol::fieldWidth(void)
+{
+    if (pbButton != nullptr) return pbButton->width();
+    if (chkBox   != nullptr) return chkBox->width();
+    if (comboBox != nullptr) return comboBox->width();
+    if (Vsp      != nullptr) return Vsp->width();
+    if (Vrb      != nullptr) return Vrb->width();
+    return 0;
+}
+
+// setFieldWidth — sets the width in pixels of the control's field. The readback
+// and units label move to stay right of the field. The frame only grows when its
+// contents no longer fit, and never gets smaller than its original width.
+void Ccontrol::setFieldWidth(int w)
+{
+    if (pbButton != nullptr) { pbButton->resize(w, pbButton->height()); return; }
+    if (frmCc == nullptr) return;
+    if (frameWidth == 0) frameWidth = frmCc->width();
+    int right = 0;
+    if (chkBox != nullptr)
+    {
+        chkBox->resize(w, chkBox->height());
+        right = w;
+    }
+    else
+    {
+        right = 70;
+        if (comboBox != nullptr) { comboBox->setGeometry(right, 0, w, 21); right += w; }
+        if (Vsp      != nullptr) { Vsp->setGeometry(right, 0, w, 21);      right += w; }
+        if (Vrb      != nullptr) { Vrb->setGeometry(right, 0, w, 21);      right += w; }
+        labels[1]->move(right + 10, 0);
+        if (!UnitsText.isEmpty()) right += 10 + labels[1]->width();
+    }
+    frmCc->resize(qMax(frameWidth, right), frmCc->height());
+}
+
 // ProcessCommand — handles text commands for reading or writing the control
 // state, and for configuring scripting, colour, visibility, and MIPS commands.
 // Returns "?" if the command does not match this control.
@@ -407,6 +444,10 @@ void Ccontrol::SetList(QString strOptions)
 //   title.scriptCall=x — assigns a script call string
 //   title.color=c      — sets the frame background colour
 //   title.hide=TRUE/FALSE — shows or hides the frame
+//   title.width        — returns the width, in pixels, of the control's field
+//   title.width=n      — sets the width of the control's field, 20 to 2000 pixels.
+//                        The field is the combo box, line edit, check box or
+//                        button; with a setpoint and a readback both are set.
 //   title.getCmd=c     — overrides the Get command
 //   title.setCmd=c     — overrides the Set command
 //   title.rbCmd=c      — overrides the Readback command
@@ -443,6 +484,15 @@ QString Ccontrol::ProcessCommand(QString cmd)
             else if (resList[1].toUpper() == "FALSE") frmCc->setVisible(true);
             else return "?";
         }
+        return "";
+    }
+    if (cmd.trimmed() == res + ".width") return QString::number(fieldWidth());
+    if ((resList.count() == 2) && (resList[0].trimmed() == res + ".width"))
+    {
+        bool ok;
+        int  w = resList[1].trimmed().toInt(&ok);
+        if (!ok || (w < 20) || (w > 2000)) return "?";
+        setFieldWidth(w);
         return "";
     }
     if ((resList.count() == 2) && (resList[0] == res + ".getCmd"))
@@ -563,6 +613,7 @@ QString Ccontrol::ProcessCommand(QString cmd)
         if (!cmd.startsWith(res)) return "?";
         if (cmd == res) return comboBox->currentText();
         QStringList resList = cmd.split("=");
+        if (resList.count() != 2) return "?";
         int i = comboBox->findText(resList[1].trimmed());
         if ((i < 0) || (resList[0] != res)) return "?";
         comboBox->setCurrentIndex(i);

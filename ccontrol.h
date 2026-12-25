@@ -77,9 +77,12 @@ public:
     QString      scriptCall = "";
 
 private:
+    int               fieldWidth(void);
+    void              setFieldWidth(int w);
+
     QLineEdit        *Vsp      = nullptr;
-    QLineEdit        *Vrb;
-    QCheckBox        *chkBox;
+    QLineEdit        *Vrb      = nullptr;
+    QCheckBox        *chkBox   = nullptr;
     QComboBox        *comboBox;
     QLabel           *labels[2] = {nullptr, nullptr};
     bool              Updating;
@@ -88,6 +91,7 @@ private:
     bool              forceUpdate = false;
     QRandomGenerator  generator;
     int               updateCount;
+    int               frameWidth = 0;   // original frame width, set by setFieldWidth()
 
 private slots:
     void VspChange(void);
