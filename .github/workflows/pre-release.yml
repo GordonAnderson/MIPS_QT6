@@ -1,13 +1,12 @@
 name: Pre-Release
+# Builds the unsigned macOS and Windows files. It does not touch the GitHub
+# release: next run both signing workflows with this run's ID, then Publish.
+run-name: "Pre-Release build ${{ inputs.version }}"
 on:
   workflow_dispatch:
     inputs:
       version:
         description: 'Version number (e.g. v2.23-dev)'
-        required: true
-        type: string
-      release_notes:
-        description: 'Release notes'
         required: true
         type: string
  
@@ -159,36 +158,3 @@ jobs:
         with:
           name: MIPS-Windows
           path: build/MIPS-Windows-${{ github.event.inputs.version }}.zip
- 
-  # ─────────────────────────────────────────────────────────────────────────
-  # Create GitHub Release with both platform builds attached
-  # ─────────────────────────────────────────────────────────────────────────
-  create-release:
-    needs: [build-macos, build-windows]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download macOS artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: MIPS-macOS
- 
-      - name: Download Windows artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: MIPS-Windows
- 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.version }}
-          # Create the tag on the commit that was built. Without this a new tag
-          # goes on the default branch (main), even for a dev build.
-          target_commitish: ${{ github.sha }}
-          name: MIPS ${{ github.event.inputs.version }}
-          body: ${{ github.event.inputs.release_notes }}
-          prerelease: true
-          files: |
-            MIPS-macOS-${{ github.event.inputs.version }}.zip
-            MIPS-Windows-${{ github.event.inputs.version }}.zip

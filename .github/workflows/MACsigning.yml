@@ -1,5 +1,10 @@
 name: Sign and Notarize macOS
 
+# Signs the file from a build run. It does not touch the GitHub release; the
+# Publish workflow does that. Publish finds this run by its name, so keep the
+# run-name format.
+run-name: "Sign macOS ${{ inputs.version }} (build ${{ inputs.run_id }})"
+
 on:
   workflow_dispatch:
     inputs:
@@ -20,7 +25,7 @@ jobs:
     runs-on: macos-latest
     permissions:
       actions: read
-      contents: write
+      contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -91,23 +96,6 @@ jobs:
         run: |
           ditto -c -k --keepParent MIPS.app \
             MIPS-macOS-${{ github.event.inputs.version }}.zip
-
-      - name: Delete unsigned asset from release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION="${{ github.event.inputs.version }}"
-          ASSET_NAME="MIPS-macOS-${VERSION}.zip"
-          
-          echo "Looking for asset: $ASSET_NAME in release $VERSION"
-          gh release delete-asset $VERSION "$ASSET_NAME" --yes \
-            --repo ${{ github.repository }}
-            
-      - name: Upload signed app to release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.event.inputs.version }}
-          files: MIPS-macOS-${{ github.event.inputs.version }}.zip
 
       - name: Upload signed artifact
         uses: actions/upload-artifact@v4

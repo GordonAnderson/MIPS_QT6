@@ -1,0 +1,140 @@
+name: Publish
+# Last step of a release: puts the signed files on the GitHub release.
+# Run it from main, after the build and both signing workflows have succeeded.
+#   V2.25-dev : updates the existing pre-release in place and moves its tag
+#   V2.26     : creates a new release; a published full release is never changed
+# Everything is checked and uploaded before the old files are replaced. If a run
+# fails, it can be run again without building or signing again.
+run-name: "Publish ${{ inputs.version }} (build ${{ inputs.build_run_id }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (e.g. V2.26 or V2.25-dev)'
+        required: true
+        type: string
+      build_run_id:
+        description: 'Run ID of the Release or Pre-Release build'
+        required: true
+        type: string
+      release_notes:
+        description: 'Release notes'
+        required: true
+        type: string
+
+# Stops on any error, including one inside a pipe.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      BUILD_ID: ${{ inputs.build_run_id }}
+      NOTES: ${{ inputs.release_notes }}
+    steps:
+      - name: Check the build and find the signing runs
+        id: check
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$VERSION" =~ ^V[0-9]+\.[0-9]+(-dev)?$ ]] || fail "Version must look like V2.26 or V2.25-dev"
+          [[ "$BUILD_ID" =~ ^[0-9]+$ ]] || fail "The build run ID must be a number"
+          if [[ "$VERSION" == *-dev ]]; then branch=dev; file=pre-release.yml; else branch=main; file=release.yml; fi
+
+          run=$(gh api "repos/$GH_REPO/actions/runs/$BUILD_ID")
+          sha=$(jq -r .head_sha <<<"$run")
+          [ "$(jq -r .conclusion <<<"$run")" = success ] || fail "Build run $BUILD_ID did not succeed"
+          [ "$(jq -r .head_branch <<<"$run")" = "$branch" ] || fail "$VERSION must be built from $branch"
+          [[ "$(jq -r .path <<<"$run")" == ".github/workflows/$file"* ]] || fail "Run $BUILD_ID is not a $file build"
+
+          app=$(gh api -H "Accept: application/vnd.github.raw" "repos/$GH_REPO/contents/MIPS.pro?ref=$sha" |
+                sed -n 's/^APP_VERSION *= *//p' | tr -d '\r ')
+          [ "V$app" = "$VERSION" ] || fail "The build is version $app, not $VERSION"
+
+          signed_run() {   # workflow file, name used in its run-name
+            gh api "repos/$GH_REPO/actions/workflows/$1/runs?status=success&per_page=100" |
+              jq -r --arg t "$2 $VERSION (build $BUILD_ID)" \
+                '[.workflow_runs[] | select(.display_title == $t)][0].id // empty'
+          }
+          mac=$(signed_run MACsigning.yml "Sign macOS")
+          win=$(signed_run WindowsSigning.yml "Sign Windows")
+          [ -n "$mac" ] || fail "No successful macOS signing run for build $BUILD_ID"
+          [ -n "$win" ] || fail "No successful Windows signing run for build $BUILD_ID"
+          { echo "sha=$sha"; echo "mac=$mac"; echo "win=$win"; } >> "$GITHUB_OUTPUT"
+
+      - name: Download signed macOS file
+        uses: actions/download-artifact@v4
+        with:
+          name: MIPS-macOS-signed
+          run-id: ${{ steps.check.outputs.mac }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download signed Windows file
+        uses: actions/download-artifact@v4
+        with:
+          name: MIPS-Windows-signed
+          run-id: ${{ steps.check.outputs.win }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish
+        env:
+          SHA: ${{ steps.check.outputs.sha }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          api="repos/$GH_REPO"
+          files=("MIPS-macOS-$VERSION.zip" "MIPS-Windows-$VERSION.zip")
+          for f in "${files[@]}"; do [ -s "$f" ] || fail "$f is missing"; done
+          dev=false; [[ "$VERSION" == *-dev ]] && dev=true
+
+          # ── Checks: nothing is changed until these pass ──
+          releases=$(gh api "$api/releases?per_page=100" | jq --arg v "$VERSION" '[.[] | select(.tag_name == $v)]')
+          count=$(jq length <<<"$releases")
+          [ "$count" -le 1 ] || fail "$count releases use the tag $VERSION (one may be a hidden draft). Delete the extra one."
+          id=$(jq -r '.[0].id // empty' <<<"$releases")
+          tag=$(gh api "$api/git/matching-refs/tags/$VERSION" |
+                jq -r --arg r "refs/tags/$VERSION" '.[] | select(.ref == $r) | .object.sha')
+          if ! $dev; then
+            [ "$(jq -r '.[0].draft // false' <<<"$releases")" = true ] || [ -z "$id" ] || fail "$VERSION is already published"
+            [ -z "$tag" ] || [ "$tag" = "$SHA" ] || fail "Tag $VERSION already exists on another commit"
+          fi
+
+          # ── Upload next to the old files, under temporary names ──
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "$api/releases" -f tag_name="$VERSION" -f target_commitish="$SHA" \
+                   -f name="MIPS $VERSION" -F draft=true -F prerelease=$dev | jq -r .id)
+          fi
+          asset() { gh api "$api/releases/$id/assets?per_page=100" | jq -r --arg n "$1" ".[] | select(.name == \$n) | .$2"; }
+          for f in "${files[@]}"; do
+            left=$(asset "NEW-$f" id)
+            [ -z "$left" ] || gh api -X DELETE "$api/releases/assets/$left"
+            cp "$f" "NEW-$f"
+            gh release upload "$VERSION" "NEW-$f"
+            [ "$(asset "NEW-$f" size)" = "$(stat -c %s "$f")" ] || fail "$f did not upload completely"
+          done
+
+          # ── Move the -dev tag to the commit that was built ──
+          if [ -n "$tag" ] && [ "$tag" != "$SHA" ]; then
+            gh api -X PATCH "$api/git/refs/tags/$VERSION" -f sha="$SHA" -F force=true > /dev/null
+          fi
+
+          # ── Swap the files, then update the notes and make it public ──
+          for f in "${files[@]}"; do
+            old=$(asset "$f" id); new=$(asset "NEW-$f" id)
+            [ -z "$old" ] || gh api -X DELETE "$api/releases/assets/$old"
+            gh api -X PATCH "$api/releases/assets/$new" -f name="$f" > /dev/null
+          done
+          printf '%s\n\nBuilt from commit %s on %s.\n' "$NOTES" "${SHA:0:7}" "$(date -u +%F)" > notes.md
+          latest=true; $dev && latest=false
+          gh api -X PATCH "$api/releases/$id" -F body=@notes.md -f target_commitish="$SHA" \
+            -F draft=false -F prerelease=$dev -f make_latest=$latest --jq .html_url
