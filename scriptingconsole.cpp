@@ -148,9 +148,18 @@ JSengine::JSengine(QWidget *parent)
 void JSengine::initEngine(void)
 {
     engine = new QJSEngine();
+    // Without this the JavaScript engine would delete this object along with itself
+    QJSEngine::setObjectOwnership(this, QJSEngine::CppOwnership);
     engine->installExtensions(QJSEngine::ConsoleExtension);
     QJSValue mips = engine->newQObject(this);
     engine->globalObject().setProperty("mips", mips);
+}
+
+// ~JSengine — runs on the script thread, where the JavaScript engine was made.
+JSengine::~JSengine()
+{
+    result = QJSValue();        // has to go before the engine it belongs to
+    delete engine;
 }
 
 // doMsDelay — sleeps the engine thread for ms milliseconds. Called from
@@ -272,10 +281,10 @@ Script::~Script()
     disconnect(thread, SIGNAL(finished()),            this,   SLOT(engineDone()));
     disconnect(this,   SIGNAL(startEngine()),         engine, SLOT(runEngine()));
     disconnect(this,   SIGNAL(setInterrupted(bool)),  engine, SLOT(setInterrupted(bool)));
+    engine->deleteLater();      // by the script thread as it ends, after that nothing would delete it
     thread->quit();
     while (!thread->wait(50))
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
-    engine->deleteLater();
     thread->deleteLater();
 }
 
@@ -410,10 +419,10 @@ ScriptingConsole::~ScriptingConsole()
     disconnect(thread, SIGNAL(finished()),            this,   SLOT(engineDone()));
     disconnect(this,   SIGNAL(startEngine()),         engine, SLOT(runEngine()));
     disconnect(this,   SIGNAL(setInterrupted(bool)),  engine, SLOT(setInterrupted(bool)));
+    engine->deleteLater();      // by the script thread as it ends, after that nothing would delete it
     thread->quit();
     while (!thread->wait(50))
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
-    engine->deleteLater();
     thread->deleteLater();
     delete ui;
 }
@@ -586,10 +595,10 @@ ScriptButton::~ScriptButton()
     disconnect(thread, SIGNAL(finished()),            this,   SLOT(engineDone()));
     disconnect(this,   SIGNAL(startEngine()),         engine, SLOT(runEngine()));
     disconnect(this,   SIGNAL(setInterrupted(bool)),  engine, SLOT(setInterrupted(bool)));
+    engine->deleteLater();      // by the script thread as it ends, after that nothing would delete it
     thread->quit();
     while (!thread->wait(50))
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
-    engine->deleteLater();
     thread->deleteLater();
 }
 

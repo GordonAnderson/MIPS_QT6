@@ -52,6 +52,7 @@ class JSengine : public QObject
     Q_OBJECT
 public:
     explicit JSengine(QWidget *parent = 0);
+    ~JSengine();
     Q_INVOKABLE QString Save(QString Filename)                                      { QString res = emit SaveSig(Filename); return res; };
     Q_INVOKABLE QString Load(QString Filename)                                      { QString res = emit LoadSig(Filename); return res; };
     Q_INVOKABLE QString GetLine(QString MIPSname)                                   { QString res = emit GetLineSig(MIPSname); return res; };

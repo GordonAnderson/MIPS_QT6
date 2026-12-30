@@ -640,3 +640,5 @@
 //	    CfgVersion load as before. New files: cfgexpander.*, cfgchecker.*,
 //	    cfgmessages.*, unit tests in tests/cfgexpander_test and
 //	    tests/cfgchecker_test.
+//	19.) Fixed: closing a control panel did not free the JavaScript engines of
+//	    its scripts, about 0.4 MB for each script.
