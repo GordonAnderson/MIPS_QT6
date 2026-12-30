@@ -75,6 +75,7 @@ qt_add_executable(MIPS WIN32 MACOSX_BUNDLE
     cfgexpander.cpp cfgexpander.h
     cfgchecker.cpp cfgchecker.h
     cfgmessages.cpp cfgmessages.h
+    positiontool.cpp positiontool.h
     GAACEDiscovery.cpp GAACEDiscovery.h
 )
 

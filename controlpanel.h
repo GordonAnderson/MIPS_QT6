@@ -50,6 +50,7 @@
 #include "slider.h"
 #include "quadscanreader.h"
 #include "GAACEDiscovery.h"
+#include "positiontool.h"
 
 
 // Qt includes
@@ -138,12 +139,14 @@ private:
     void    loadConfig(QString fileName);
     bool    expandConfig(QString fileName, QByteArray *expanded, bool checkOnly = false);
     QStringList runningScripts(void);
+    void    addPanelItem(const QStringList &fields, const CfgPlace &place, QWidget *container, const QObjectList &before);
     QString applicationFolder(void);
     void    wireDiscoveredDevice(Comms *comms);
     QMenu   *contextMenu2Dplot;
     QAction *Comments;
     QAction *SaveCP;
     QAction *ReloadCP;
+    QAction *ShowPositions;
     QAction *GeneralHelp;
     QAction *MIPScommands;
     QAction *ScriptHelp;
@@ -154,6 +157,10 @@ private:
     QString LogFile;
     QString ControlPanelFile;
     int     cfgVersion = 1;                 //!< From CfgVersion in the cfg file, 1 if it has none.
+    QList<CfgLine>   cfgLines;              //!< The expanded lines of a version 2 cfg, while it is loaded.
+    QList<PanelItem> panelItems;            //!< What each line of a version 2 cfg made, for Show positions.
+    PositionTool     *positionTool = nullptr;
+    QString          panelTitle;            //!< Window title while Show positions is on.
     QString MIPSnames;
     QRandomGenerator generator;
     int              updateCount;
@@ -252,6 +259,7 @@ public slots:
     void slotCommentsFinished(void);
     void slotSaveCP(void);
     void slotReloadCP(void);
+    void slotShowPositions(bool on);
     void slotGeneralHelp(void);
     void slotMIPScommands(void);
     void slotScriptHelp(void);

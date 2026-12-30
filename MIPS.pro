@@ -72,7 +72,7 @@ SOURCES += main.cpp connection.cpp fileops.cpp\
     zmqworker.cpp \
     textlabel.cpp shutdown.cpp saveload.cpp cpbutton.cpp dacchannel.cpp esi.cpp \
     ccontrol.cpp cpanel.cpp statuslight.cpp textmessage.cpp table.cpp slider.cpp \
-    cfgexpander.cpp cfgchecker.cpp cfgmessages.cpp \
+    cfgexpander.cpp cfgchecker.cpp cfgmessages.cpp positiontool.cpp \
     GAACEDiscovery.cpp
 HEADERS  += mips.h \
     Utilities.h \
@@ -119,7 +119,7 @@ HEADERS  += mips.h \
     zmqworker.h \
     textlabel.h shutdown.h saveload.h cpbutton.h dacchannel.h esi.h \
     ccontrol.h cpanel.h statuslight.h textmessage.h table.h slider.h \
-    cfgexpander.h cfgchecker.h cfgmessages.h \
+    cfgexpander.h cfgchecker.h cfgmessages.h positiontool.h \
     GAACEDiscovery.h
 FORMS    += mips.ui \
     settingsdialog.ui \

@@ -141,6 +141,7 @@ void ControlPanel::loadConfig(QString fileName)
     QStringList resList;
     qint64 filePos = -1, optionsFilePos = -1;
     int NextRecord;
+    int nextLine = 0;
     QList<Define *> savedDefines;
     float StepSize = 1.0;
     // A version 2 file is expanded to plain commands first, and those are read below
@@ -321,6 +322,10 @@ void ControlPanel::loadConfig(QString fileName)
                 continue;
             }
             if((resList[0].toUpper() == "SERIALWATCHDOG") && (resList.length()==2)) SerialWatchDog = resList[1].toInt();
+            // For Show positions: the widgets this line adds to the container it is in
+            QWidget *container = Containers.last();
+            QObjectList before;
+            if(cfgVersion == 2) before = container->children();
             if((resList[0].toUpper() == "SIZE") && (resList.length()==3))
             {
                 this->setFixedSize(resList[1].toInt(),resList[2].toInt());
@@ -948,9 +953,16 @@ void ControlPanel::loadConfig(QString fileName)
                 tcp->listen();
                 connect(tcp, &TCPserver::lineReady, this, &ControlPanel::tcpCommand);
             }
+            if(cfgVersion == 2)
+            {
+                // Find the line in the expanded cfg, script text was read above
+                while((nextLine < cfgLines.count()) && (cfgLines[nextLine].fields.isEmpty() || (cfgLines[nextLine].text != line))) nextLine++;
+                if(nextLine < cfgLines.count()) addPanelItem(resList, cfgLines[nextLine++].place, container, before);
+            }
         } while(!line.isNull());
     }
     file.close();
+    cfgLines.clear();
     foreach(TimingControl *tc, TC)
     {
         tc->TG->AddSignal("Trig out","t");
@@ -1037,6 +1049,9 @@ void ControlPanel::loadConfig(QString fileName)
     ReloadCP = new QAction("Reload panel", this);
     // Queued, so that the menu has closed before the panel asks anything
     connect(ReloadCP, &QAction::triggered, this, &ControlPanel::slotReloadCP, Qt::QueuedConnection);
+    ShowPositions = new QAction("Show positions", this);
+    ShowPositions->setCheckable(true);
+    connect(ShowPositions, &QAction::toggled, this, &ControlPanel::slotShowPositions, Qt::QueuedConnection);
     GeneralHelp = new QAction("General help", this);
     connect(GeneralHelp, &QAction::triggered, this, &ControlPanel::slotGeneralHelp);
     MIPScommands = new QAction("MIPS commands", this);
@@ -1084,6 +1099,40 @@ void ControlPanel::loadConfig(QString fileName)
     }
 }
 
+/*! \brief ControlPanel::addPanelItem
+ * Records what a cfg line made, if it has a position: the widgets in its container
+ * that are not in before. Not simply the last ones, a picture is moved to the front.
+ */
+void ControlPanel::addPanelItem(const QStringList &fields, const CfgPlace &place, QWidget *container, const QObjectList &before)
+{
+    static const QStringList noName = {"IMAGEBOX", "SHUTDOWN", "SAVELOAD", "MIPSCOMMS", "SCRIPT", "DCBGROUPS"};
+    PanelItem item;
+    QString   cmd = fields[0].toUpper();
+    int       x   = PanelItem::xField(fields);
+
+    if(x == 0) return;
+    item.command = fields[0];
+    item.place   = place;
+    item.at      = QPoint(fields[x].toInt(), fields[x + 1].toInt());
+    if(!noName.contains(cmd))
+    {
+        item.name = fields[1];
+        // A text label has no name, show its text
+        if((cmd != "TEXTLABEL") && !container->objectName().isEmpty()) item.name = container->objectName() + "." + fields[1];
+    }
+    QSet<QObject *> old(before.begin(), before.end());
+    foreach(QObject *object, container->children())
+    {
+        if(old.contains(object)) continue;
+        // Leave out dialogs, and the control classes: those are not seen, their widgets are
+        QWidget *widget = qobject_cast<QWidget *>(object);
+        if((widget != nullptr) && !widget->isWindow() && QByteArray(widget->metaObject()->className()).startsWith('Q')) item.parts.append(widget);
+    }
+    if(cmd == "GROUPBOX") item.inside = GroupBoxes.last();
+    if(cmd == "TAB")      item.inside = Tabs.last();
+    if(!item.parts.isEmpty()) panelItems.append(item);
+}
+
 /*! \brief ControlPanel::expandConfig
  * Reads and checks a version 2 cfg file. Returns false, and lists the errors in a
  * window, if it can't be loaded. Warnings are listed too, by the main panel only:
@@ -1112,6 +1161,7 @@ bool ControlPanel::expandConfig(QString fileName, QByteArray *expanded, bool che
         QTimer::singleShot(500, messages, [messages]() { messages->raise(); messages->activateWindow(); });
     }
     *expanded = checker.expander.text().toUtf8();
+    if(!checkOnly) cfgLines = checker.expander.lines;
     return good;
 }
 
@@ -1234,6 +1284,8 @@ bool ControlPanel::eventFilter(QObject* object, QEvent* event)
  */
 ControlPanel::~ControlPanel()
 {
+    delete positionTool;        // while the widgets it moved are still there
+    positionTool = nullptr;
     // Stop the scripts before anything is deleted. A script waiting on a mips. call needs
     // this thread to answer it, so keep answering until they have all stopped.
     QElapsedTimer stopTimer;
@@ -1429,6 +1481,7 @@ void ControlPanel::popupHelp(QPoint qp)
     contextMenu2Dplot->addAction(Comments);
     if(parentCP == nullptr) contextMenu2Dplot->addAction(ReloadCP);     // child panels reload with it
     if(cfgVersion == 1) contextMenu2Dplot->addAction(SaveCP);   // the user edits version 2 files
+    if(cfgVersion == 2) contextMenu2Dplot->addAction(ShowPositions);
     contextMenu2Dplot->addAction(GeneralHelp);
     contextMenu2Dplot->addAction(MIPScommands);
     contextMenu2Dplot->addAction(ScriptHelp);
@@ -1910,6 +1963,29 @@ void ControlPanel::slotReloadCP(void)
     // The same way a CPbutton closes this panel and opens another
     reloading = true;
     emit DialogClosed(ControlPanelFile);
+}
+
+/*! \brief ControlPanel::slotShowPositions
+ * Turns Show positions on or off, see PositionTool.
+ */
+void ControlPanel::slotShowPositions(bool on)
+{
+    if(on == (positionTool != nullptr)) return;
+    if(!on)
+    {
+        delete positionTool;
+        positionTool = nullptr;
+        ControlPanel::setWindowTitle(panelTitle);
+        if(statusBar != nullptr) statusBar->showMessage("Show positions is off");
+        return;
+    }
+    panelTitle = windowTitle();
+    ControlPanel::setWindowTitle("Show positions: drag to try a place, click to copy x,y, Esc to end");
+    positionTool = new PositionTool(this, panelItems);
+    connect(positionTool, &PositionTool::finished, this, [this]() { ShowPositions->setChecked(false); });
+    connect(positionTool, &PositionTool::menuRequested, this, &ControlPanel::popupHelp);
+    connect(positionTool, &PositionTool::copied, this, [this](QString text)
+            { if(statusBar != nullptr) statusBar->showMessage("Copied " + text); });
 }
 
 /*! \brief ControlPanel::slotGeneralHelp

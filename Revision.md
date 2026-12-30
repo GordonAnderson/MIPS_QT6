@@ -654,3 +654,8 @@
 //	    USB system was connected, lost it: its port was still open and could not
 //	    be searched. The warning for a system that is not connected now lists the
 //	    systems that are.
+//	22.) Added Show positions to the right click menu of a version 2 control panel.
+//	    Pointing at a control shows its name, x,y, size and the cfg line that made
+//	    it. Dragging tries another place on the screen and copies the new x,y, the
+//	    cfg file is not changed. Controls don't respond while it is on. Esc turns
+//	    it off and puts everything back. New files: positiontool.*.
