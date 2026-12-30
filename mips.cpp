@@ -536,10 +536,12 @@ void MIPS::pollLoop(void)
     {
         // Wait for the panel's scripts to stop, this is tried again on the next poll
         if((cp != nullptr) && !cp->stopScripts()) return;
+        bool   reload = (cp != nullptr) && cp->reloading;
+        QPoint place  = reload ? cp->pos() : QPoint();
         delete cp;
         cp = nullptr;
         cp_deleteRequest = false;
-        if(!NextCP.isEmpty()) SelectCP(NextCP);
+        if(!NextCP.isEmpty()) SelectCP(NextCP, reload ? &place : nullptr);
     }
     if(cp != nullptr) cp->Update();
  }
@@ -728,8 +730,9 @@ void MIPS::CloseControlPanel(QString newPC)
 /*! \brief MIPS::SelectCP
  * Opens the named control panel dialog. Exits immediately if a panel is already open.
  * Minimises the main window and disables the tab widget while the panel is active.
+ * If place is given the panel is moved there, used when a panel is reloaded.
  */
-void MIPS::SelectCP(QString fileName)
+void MIPS::SelectCP(QString fileName, const QPoint *place)
 {
     if(cp != nullptr) return;
     ui->tabMIPS->setCurrentIndex(0);
@@ -746,6 +749,7 @@ void MIPS::SelectCP(QString fileName)
     c->Update();
     this->setWindowState(Qt::WindowMinimized);
     cp = c;
+    if(place != nullptr) cp->move(*place);
     cp->show();
     ui->tabMIPS->setDisabled(true);
     cp->raise();

@@ -151,7 +151,8 @@ void ControlPanel::loadConfig(QString fileName)
     QFile   cfgFile(fileName);
     QBuffer cfgBuffer(&expanded);
     QIODevice &file = cfgVersion == 2 ? static_cast<QIODevice &>(cfgBuffer) : cfgFile;
-    ControlPanelFile = fileName;
+    // The full path: the working folder changes, for example when settings are loaded
+    ControlPanelFile = QFileInfo(fileName).absoluteFilePath();
     if(properties != nullptr) properties->Log("Control panel loaded: " + ControlPanelFile);
     MIPSnames.clear();
     for(int i=0;i<Systems.count();i++)
@@ -1033,6 +1034,9 @@ void ControlPanel::loadConfig(QString fileName)
     connect(Comments, &QAction::triggered, this, &ControlPanel::slotComments);
     SaveCP = new QAction("Save this Control Panel", this);
     connect(SaveCP, &QAction::triggered, this, &ControlPanel::slotSaveCP);
+    ReloadCP = new QAction("Reload panel", this);
+    // Queued, so that the menu has closed before the panel asks anything
+    connect(ReloadCP, &QAction::triggered, this, &ControlPanel::slotReloadCP, Qt::QueuedConnection);
     GeneralHelp = new QAction("General help", this);
     connect(GeneralHelp, &QAction::triggered, this, &ControlPanel::slotGeneralHelp);
     MIPScommands = new QAction("MIPS commands", this);
@@ -1083,12 +1087,14 @@ void ControlPanel::loadConfig(QString fileName)
 /*! \brief ControlPanel::expandConfig
  * Reads and checks a version 2 cfg file. Returns false, and lists the errors in a
  * window, if it can't be loaded. Warnings are listed too, by the main panel only:
- * its check includes the child panels.
+ * its check includes the child panels. With checkOnly warnings are left for when
+ * the file is loaded.
  */
-bool ControlPanel::expandConfig(QString fileName, QByteArray *expanded)
+bool ControlPanel::expandConfig(QString fileName, QByteArray *expanded, bool checkOnly)
 {
     CfgChecker checker;
 
+    if(parentCP == nullptr) CfgMessages::closeAll();
     foreach(Comms *system, Systems) checker.systems.append(system->MIPSname);
     checker.appFolder = applicationFolder();
     bool good = checker.check(fileName);
@@ -1098,7 +1104,7 @@ bool ControlPanel::expandConfig(QString fileName, QByteArray *expanded)
         foreach(QString message, checker.warnings) properties->Log("Control panel warning: " + message);
     }
     bool mainChecked = (parentCP != nullptr) && (parentCP->cfgVersion == 2);
-    if(!good || (!checker.warnings.isEmpty() && !mainChecked))
+    if(!good || (!checker.warnings.isEmpty() && !mainChecked && !checkOnly))
     {
         CfgMessages *messages = new CfgMessages(fileName, checker.errors, checker.warnings);
         messages->show();
@@ -1421,6 +1427,7 @@ void ControlPanel::popupHelp(QPoint qp)
     statusMessage("X= " + QString::number(qp.x()) + ",Y= " + QString::number(qp.y()));
     contextMenu2Dplot = new QMenu(tr("Help options"),this);
     contextMenu2Dplot->addAction(Comments);
+    if(parentCP == nullptr) contextMenu2Dplot->addAction(ReloadCP);     // child panels reload with it
     if(cfgVersion == 1) contextMenu2Dplot->addAction(SaveCP);   // the user edits version 2 files
     contextMenu2Dplot->addAction(GeneralHelp);
     contextMenu2Dplot->addAction(MIPScommands);
@@ -1842,6 +1849,67 @@ void ControlPanel::slotSaveCP(void)
         file.close();
         fileOut.close();
     }
+}
+
+/*! \brief ControlPanel::runningScripts
+ * Names of the scripts running on this panel and its child panels. Scripts that
+ * run on every update are left out, they come and go by themselves.
+ */
+QStringList ControlPanel::runningScripts(void)
+{
+    QStringList names;
+
+    foreach(Script *scrpt, scriptObj)           if(scrpt->isRunning()) names.append(scrpt->scriptName);
+    foreach(ScriptButton *button, ScripButtons) if(button->isRunning() && !button->CallOnUpdate) names.append(button->Title);
+    if((scriptconsole != nullptr) && scriptconsole->isRunning()) names.append("the scripting console");
+    foreach(Cpanel *child, Cpanels)             names += child->cp->runningScripts();
+    return names;
+}
+
+/*! \brief ControlPanel::slotReloadCP
+ * Closes this control panel and opens its cfg file again, to show changes made to the
+ * file. A version 2 file is checked first, if it has errors they are listed and this
+ * panel stays open. The MIPS connections are not touched.
+ */
+void ControlPanel::slotReloadCP(void)
+{
+    QMessageBox msgBox;
+    QStringList notes;
+    QString     name = QFileInfo(ControlPanelFile).fileName();
+    bool        acquiring = isAcquiring();
+
+    if(closing) return;
+    msgBox.setWindowTitle("Reload panel");
+    foreach(Cpanel *child, Cpanels) if(child->cp->isAcquiring()) acquiring = true;
+    if(acquiring || !QFileInfo::exists(ControlPanelFile))
+    {
+        msgBox.setText(acquiring ? "The panel can't be reloaded while data is being acquired." : "The panel can't be reloaded, " + ControlPanelFile + " was not found.");
+        msgBox.exec();
+        return;
+    }
+    CfgMessages::closeAll();
+    QByteArray expanded;
+    if((CfgExpander::fileVersion(ControlPanelFile) != 1) && !expandConfig(ControlPanelFile, &expanded, true)) return;
+
+    // Ask only if something would be lost
+    QStringList scripts = runningScripts();
+    if(!scripts.isEmpty()) notes.append("Running now, and will be stopped: " + scripts.join(", ") + ".");
+    if(SystemIsShutdown)   notes.append("The system is shut down. The voltages and RF levels it would go back to will be lost, save your settings first.");
+    if(!LogFile.isEmpty()) notes.append("The data log will be closed.");
+    if(!notes.isEmpty())
+    {
+        msgBox.setText("Reload " + name + "?");
+        msgBox.setInformativeText(notes.join("\n\n"));
+        msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
+        msgBox.setDefaultButton(QMessageBox::Yes);
+        if(msgBox.exec() != QMessageBox::Yes) return;
+        if(closing) return;     // closed while the question was open
+    }
+    if(properties != nullptr) properties->Log("Control panel reload: " + ControlPanelFile);
+    if(statusBar != nullptr) statusBar->showMessage("Reloading " + name);
+    // The same way a CPbutton closes this panel and opens another
+    reloading = true;
+    emit DialogClosed(ControlPanelFile);
 }
 
 /*! \brief ControlPanel::slotGeneralHelp

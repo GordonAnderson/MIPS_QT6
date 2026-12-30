@@ -642,3 +642,10 @@
 //	    tests/cfgchecker_test.
 //	19.) Fixed: closing a control panel did not free the JavaScript engines of
 //	    its scripts, about 0.4 MB for each script.
+//	20.) Added Reload panel to the right click menu of a control panel. It closes
+//	    the panel and opens its cfg file again in the same place, so a change to
+//	    the file can be seen without finding and loading it again. The MIPS
+//	    connections stay open. A version 2 file is checked first, and if it has
+//	    errors the panel stays open. It asks first if a script is running, the
+//	    system is shut down or a data log is open, and does not reload while data
+//	    is being acquired.

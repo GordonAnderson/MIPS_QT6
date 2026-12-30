@@ -111,7 +111,7 @@ public slots:
     void ReadARBFLASH(void);
     void WriteARBFLASH(void);
     void ARBupload(void);
-    void SelectCP(QString fileName = "");
+    void SelectCP(QString fileName = "", const QPoint *place = nullptr);
     void CloseControlPanel(QString);
     void slotScripting(void);
     void slotDeviceScripts(void);

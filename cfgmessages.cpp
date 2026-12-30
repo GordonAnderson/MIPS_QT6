@@ -50,3 +50,12 @@ CfgMessages::CfgMessages(const QString &cfgFile, const QStringList &errors, cons
     layout->addWidget(list);
     layout->addWidget(buttons);
 }
+
+/*! \brief CfgMessages::closeAll
+ * Closes the windows of earlier loads, whose messages may no longer be true.
+ */
+void CfgMessages::closeAll(void)
+{
+    foreach(QWidget *widget, QApplication::topLevelWidgets())
+        if(qobject_cast<CfgMessages *>(widget) != nullptr) widget->close();
+}

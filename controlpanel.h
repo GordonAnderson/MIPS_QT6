@@ -121,6 +121,7 @@ public:
     QStatusBar  *statusBar;
     DCBchannel  *FindDCBchannel(QString name);
     bool LoadedConfig;
+    bool reloading = false;                 //!< Closing to be opened again in the same place.
     Properties *properties;
     QList<QWidget *> Containers;
     QList<QVariant> cpObjects;
@@ -135,12 +136,14 @@ private:
     TCPserver *tcp;
     void    msDelay(int ms);
     void    loadConfig(QString fileName);
-    bool    expandConfig(QString fileName, QByteArray *expanded);
+    bool    expandConfig(QString fileName, QByteArray *expanded, bool checkOnly = false);
+    QStringList runningScripts(void);
     QString applicationFolder(void);
     void    wireDiscoveredDevice(Comms *comms);
     QMenu   *contextMenu2Dplot;
     QAction *Comments;
     QAction *SaveCP;
+    QAction *ReloadCP;
     QAction *GeneralHelp;
     QAction *MIPScommands;
     QAction *ScriptHelp;
@@ -248,6 +251,7 @@ public slots:
     void slotComments(void);
     void slotCommentsFinished(void);
     void slotSaveCP(void);
+    void slotReloadCP(void);
     void slotGeneralHelp(void);
     void slotMIPScommands(void);
     void slotScriptHelp(void);

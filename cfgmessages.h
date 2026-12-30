@@ -22,6 +22,7 @@ class CfgMessages : public QDialog
 
 public:
     explicit CfgMessages(const QString &cfgFile, const QStringList &errors, const QStringList &warnings);
+    static void closeAll(void);
 };
 
 #endif // CFGMESSAGES_H
