@@ -1186,6 +1186,12 @@ bool ControlPanel::eventFilter(QObject* object, QEvent* event)
  */
 ControlPanel::~ControlPanel()
 {
+    // Stop the scripts before anything is deleted. A script waiting on a mips. call needs
+    // this thread to answer it, so keep answering until they have all stopped.
+    QElapsedTimer stopTimer;
+    stopTimer.start();
+    while(!stopScripts() && (stopTimer.elapsed() < 2000))
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 10);
     // Press the on edit button to run the exit script
     Command("On exit");
     //
@@ -1223,6 +1229,32 @@ ControlPanel::~ControlPanel()
         m_discovery->deleteLater();
     }
     this->deleteLater();
+}
+
+/*! \brief ControlPanel::stopScripts
+ * Stops the update cycle and interrupts every script on this panel and its child
+ * panels, for closing the panel. Returns true when no script is running.
+ *
+ * It does not wait. A script inside a mips. call waits for the GUI thread, and that
+ * call may be lower on this thread's stack (QuadScan() and the popups run a nested
+ * event loop), so the caller has to return to its event loop and call this again
+ * until it returns true. Only then is it safe to delete the panel.
+ */
+bool ControlPanel::stopScripts(void)
+{
+    bool stopped = true;
+
+    closing = true;
+    if(QUADcapturing && !closeAbortSent)
+    {
+        closeAbortSent = true;
+        QuadScanAbort();
+    }
+    foreach(Script *scrpt, scriptObj)          if(scrpt->isRunning()) { scrpt->interrupt(); stopped = false; }
+    foreach(ScriptButton *button, ScripButtons) if(button->isRunning()) { button->interrupt(); stopped = false; }
+    if((scriptconsole != nullptr) && scriptconsole->isRunning()) { scriptconsole->interrupt(); stopped = false; }
+    foreach(Cpanel *child, Cpanels)            if(!child->cp->stopScripts()) stopped = false;
+    return stopped;
 }
 
 /*! \brief ControlPanel::reject
@@ -1966,6 +1998,7 @@ void ControlPanel::UpdateStateMachine(void)
     QString res;
     int i,j,k;
 
+    if(closing) return;     // the panel is about to be deleted
     // Make sure the UpdateSemaphore is avaliable, if not exit
 
     switch (updateState)
@@ -3185,6 +3218,11 @@ int ControlPanel::QuadScan(QString MIPSname, int module)
     settle.start();
     while((top->updateState != 0) && (settle.elapsed() < QUADsettleTimeoutMS))
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 10);
+    if(closing)
+    {
+        top->UpdateStop = savedUpdateStop;
+        return QUADSCAN_BUSY;
+    }
 
     if(qsReader == nullptr) qsReader = new QUADscanReader(this);
     qsReader->reset();          // every scan, not just the first

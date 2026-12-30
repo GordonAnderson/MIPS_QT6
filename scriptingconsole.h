@@ -182,6 +182,8 @@ public:
     ~Script();
     bool        run(void);
     QString     ProcessCommand(QString cmd);
+    void        interrupt(void) { engine->setInterrupted(true); }
+    bool        isRunning(void) { return engine->isRunning; }
     Properties  *properties;
     QStatusBar  *sb;
     QString     scriptName;
@@ -217,6 +219,8 @@ public:
     explicit ScriptingConsole(QWidget *parent = 0, Properties *prop = NULL);
     void UpdateStatus(void);
     void RunScript(void);
+    void interrupt(void) { engine->setInterrupted(true); }
+    bool isRunning(void) { return engine->isRunning; }
     ~ScriptingConsole();
     Properties *properties;
 
@@ -256,6 +260,8 @@ public:
     void             Show(void);
     void             Update(void);
     QString          ProcessCommand(QString cmd);
+    void             interrupt(void) { engine->setInterrupted(true); }
+    bool             isRunning(void) { return engine->isRunning; }
     QString          Title;
     QString          FileName;
     int              X, Y;

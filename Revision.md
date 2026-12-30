@@ -619,3 +619,8 @@
 //	    <name> was a Define, e.g. "SendCommand,SYS,SDCPWR,ON" sent
 //	    "Command,SYS,SDCPWR,ON". Define names are now also replaced in the
 //	    command itself. tests/cfgbaseline_test checks how cfg files are read.
+//	15.) Fixed: closing a control panel, or the application, while a panel script
+//	    was running could hang the application, or the panel never closed. The
+//	    panel is now deleted only after all scripts on it and its child panels
+//	    have stopped (ControlPanel::stopScripts), and a QSCAN in progress is
+//	    aborted. mips.WaitForUpdate() can now be interrupted.

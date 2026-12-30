@@ -192,8 +192,15 @@ MIPS::~MIPS()
 /*! \brief MIPS::closeEvent
  * Handles window close: deletes the active control panel, settings, help objects, and plots.
  */
-void MIPS::closeEvent(QCloseEvent *)
+void MIPS::closeEvent(QCloseEvent *event)
 {
+    // The panel can't be deleted until its scripts have stopped, so close again shortly
+    if((cp != nullptr) && !cp->stopScripts())
+    {
+        event->ignore();
+        QTimer::singleShot(100, this, &QWidget::close);
+        return;
+    }
     if(cp != nullptr) delete cp;
     delete settings;
     delete help;
@@ -527,6 +534,8 @@ void MIPS::pollLoop(void)
 
     if(cp_deleteRequest)
     {
+        // Wait for the panel's scripts to stop, this is tried again on the next poll
+        if((cp != nullptr) && !cp->stopScripts()) return;
         delete cp;
         cp = nullptr;
         cp_deleteRequest = false;

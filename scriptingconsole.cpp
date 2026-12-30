@@ -168,9 +168,10 @@ void JSengine::doWaitForUpdate(void)
     // sysUpdating() would always return false), so return at once.
     static const QMetaMethod sysUpdatingSignal = QMetaMethod::fromSignal(&JSengine::sysUpdatingSig);
     if(!isSignalConnected(sysUpdatingSignal)) return;
-    while(sysUpdating() == true)  doMsDelay(100);
-    while(sysUpdating() == false) doMsDelay(100);
-    while(sysUpdating() == true)  doMsDelay(100);
+    // An interrupt only stops JavaScript, so this loop has to test for it.
+    while(!engine->isInterrupted() && (sysUpdating() == true))  doMsDelay(100);
+    while(!engine->isInterrupted() && (sysUpdating() == false)) doMsDelay(100);
+    while(!engine->isInterrupted() && (sysUpdating() == true))  doMsDelay(100);
 }
 
 // setInterrupted — propagates an interrupt request to the QJSEngine, causing
@@ -270,7 +271,8 @@ Script::~Script()
     disconnect(this,   SIGNAL(startEngine()),         engine, SLOT(runEngine()));
     disconnect(this,   SIGNAL(setInterrupted(bool)),  engine, SLOT(setInterrupted(bool)));
     thread->quit();
-    thread->wait();
+    while (!thread->wait(50))
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     engine->deleteLater();
     thread->deleteLater();
 }
@@ -406,7 +408,8 @@ ScriptingConsole::~ScriptingConsole()
     disconnect(this,   SIGNAL(startEngine()),         engine, SLOT(runEngine()));
     disconnect(this,   SIGNAL(setInterrupted(bool)),  engine, SLOT(setInterrupted(bool)));
     thread->quit();
-    thread->wait();
+    while (!thread->wait(50))
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     engine->deleteLater();
     thread->deleteLater();
     delete ui;
