@@ -110,10 +110,12 @@ bool CfgChecker::check(const QString &fileName)
     checkPanel(fileName, QStringList(), &expander);
     for(auto it = unknownSystems.constBegin(); it != unknownSystems.constEnd(); ++it)
     {
-        warnings.append(it.value().first + ": \"" + it.key() + "\" is not a connected MIPS system" +
-                        (it.value().uses > 1 ? " (used by " + QString::number(it.value().uses) + " commands)" : QString()) +
-                        ". For a control without hardware use UI.");
+        warnings.append(it.value().first + ": \"" + it.key() + "\" is not connected" +
+                        (it.value().uses > 1 ? " (used by " + QString::number(it.value().uses) + " commands)" : QString()));
     }
+    if(!unknownSystems.isEmpty())
+        warnings.append("Connected MIPS systems: " + (systems.isEmpty() ? QString("none") : systems.join(", ")) +
+                        ". For a control without hardware use UI as the system name.");
     if(errors.count() > CfgExpander::maxMessages)
     {
         errors = errors.mid(0, CfgExpander::maxMessages);

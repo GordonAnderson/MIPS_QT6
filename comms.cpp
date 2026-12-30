@@ -1262,8 +1262,8 @@ bool Comms::ConnectToMIPS()
 {
     QElapsedTimer timer;
 
+    if(client.isOpen() || serial->isOpen()) return true;    // already connected, keep the name
     MIPSname = "";
-    if(client.isOpen() || serial->isOpen()) return true;
 
     if(host != "")
     {
@@ -1309,8 +1309,8 @@ void Comms::DisconnectFromMIPS()
     {
        client.close();
        keepAliveTimer->stop();
-       reconnectTimer->stop();
     }
+    reconnectTimer->stop();     // or it opens a lost serial port again later
     closeSerialPort();
 }
 

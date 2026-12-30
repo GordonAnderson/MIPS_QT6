@@ -147,9 +147,17 @@ private slots:
             "main.cfg line 11: Script S is defined more than once, the last one is used",
             "main.cfg line 7: file not found: no.txt",
             "main.cfg line 8: there is no Script or script file Nope",
-            "main.cfg line 3: \"QUDA\" is not a connected MIPS system (used by 2 commands). For a control without hardware use UI.",
-            "main.cfg line 5: \"Scan\" is not a connected MIPS system. For a control without hardware use UI.",
-            "main.cfg line 6: \"UI\" is not a connected MIPS system. For a control without hardware use UI."}));
+            "main.cfg line 3: \"QUDA\" is not connected (used by 2 commands)",
+            "main.cfg line 5: \"Scan\" is not connected",
+            "main.cfg line 6: \"UI\" is not connected",
+            "Connected MIPS systems: QUAD, MIPS-2. For a control without hardware use UI as the system name."}));
+    }
+    void nothingConnected()
+    {
+        x.systems.clear();
+        QVERIFY(run("DCBchannel,A,QUAD,1,1,1"));
+        QCOMPARE(x.warnings, QStringList({"main.cfg line 3: \"QUAD\" is not connected",
+            "Connected MIPS systems: none. For a control without hardware use UI as the system name."}));
     }
     void appFolder()
     {

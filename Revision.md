@@ -649,3 +649,8 @@
 //	    errors the panel stays open. It asks first if a script is running, the
 //	    system is shut down or a data log is open, and does not reload while data
 //	    is being acquired.
+//	21.) Fixed: Connect, pressed while connected, erased the name of the system, so
+//	    control panels could not find it. Find MIPS and Connect, pressed while a
+//	    USB system was connected, lost it: its port was still open and could not
+//	    be searched. The warning for a system that is not connected now lists the
+//	    systems that are.

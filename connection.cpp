@@ -218,6 +218,8 @@ void MIPS::FindAllMIPSsystems(void)
     // We track this by checking whether each pointer equals the member comms.
     for(int j = 0; j < Systems.count(); j++)
     {
+        // Close it first, a USB port that is still open can't be searched
+        Systems.at(j)->DisconnectFromMIPS();
         if(Systems.at(j) != comms)
             delete Systems.at(j);
     }
