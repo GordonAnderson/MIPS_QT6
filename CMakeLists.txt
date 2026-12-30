@@ -72,6 +72,7 @@ qt_add_executable(MIPS WIN32 MACOSX_BUNDLE
     timingcontrol.cpp
     twave.cpp twave.h
     zmqworker.cpp zmqworker.h
+    cfgexpander.cpp cfgexpander.h
     GAACEDiscovery.cpp GAACEDiscovery.h
 )
 
