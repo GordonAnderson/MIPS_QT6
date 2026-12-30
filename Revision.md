@@ -624,3 +624,7 @@
 //	    panel is now deleted only after all scripts on it and its child panels
 //	    have stopped (ControlPanel::stopScripts), and a QSCAN in progress is
 //	    aborted. mips.WaitForUpdate() can now be interrupted.
+//	16.) Fixed: the script on an "On exit" button was cancelled as the panel
+//	    closed, usually before it did anything. The panel now waits for it to
+//	    finish, up to 30 seconds. Panels with an "On exit" script will start to
+//	    send its commands when they close.

@@ -113,6 +113,7 @@ public:
     void Update(void);
     void UpdateStateMachine(void);
     bool stopScripts(void);
+    bool scriptsRunning(void);
     void InitMIPSsystems(QString initFilename);
     void LogDataFile(void);
     QString findFile(QString filename, QString possiblePath);

@@ -198,6 +198,7 @@ QVariant JSengine::runEngine(void)
         // Guard against misconfiguration to avoid a null-pointer crash.
         result = QJSValue("Error: JS engine not initialised");
         emit resultReady(result);
+        isRunning = false;
         return result.toVariant();
     }
 
@@ -228,6 +229,7 @@ QVariant JSengine::runEngine(void)
     }
     result = "Invalid call!";
     emit resultReady(result);
+    isRunning = false;
     return result.toVariant();
 }
 
@@ -307,6 +309,7 @@ bool Script::run(void)
         // Note: QString assignment is not thread safe — engine must be idle (isRunning == false)
         engine->script     = scriptText;
         engine->scriptCall = scriptCall;
+        engine->isRunning  = true;      // from now, not from when the script thread gets to it
         emit setInterrupted(false);
         emit startEngine();
         return true;
@@ -448,6 +451,7 @@ void ScriptingConsole::RunScript(void)
     ui->lblStatus->setText("");
     // Note: QString assignment is not thread safe — engine must be idle before setting script
     engine->script = ui->txtScript->toPlainText();
+    engine->isRunning = true;   // from now, not from when the script thread gets to it
     emit setInterrupted(false);
     emit startEngine();
 }
@@ -710,6 +714,7 @@ void ScriptButton::ButtonPressed(bool AlwaysLoad)
         if(AlwaysLoad) QApplication::setOverrideCursor(Qt::WaitCursor);
         engine->script     = ScriptText;
         engine->scriptCall = scriptCall;
+        engine->isRunning  = true;      // from now, not from when the script thread gets to it
         emit setInterrupted(false);
         emit startEngine();
     }

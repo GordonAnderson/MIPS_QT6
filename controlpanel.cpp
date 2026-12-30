@@ -1192,8 +1192,18 @@ ControlPanel::~ControlPanel()
     stopTimer.start();
     while(!stopScripts() && (stopTimer.elapsed() < 2000))
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 10);
-    // Press the on edit button to run the exit script
+    // Press the "On exit" button to run the exit script, and let it finish while the panel
+    // is still complete. Give up after 30 seconds, not counting time spent in its popups.
     Command("On exit");
+    int waited = 0;
+    while(scriptsRunning() && (waited < 30000))
+    {
+        QElapsedTimer pass;
+        pass.start();
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 10);
+        QThread::msleep(1);
+        waited += qMin(pass.elapsed(), (qint64)1000);
+    }
     //
     if(SerialWatchDog > 0)
     {
@@ -1255,6 +1265,16 @@ bool ControlPanel::stopScripts(void)
     if((scriptconsole != nullptr) && scriptconsole->isRunning()) { scriptconsole->interrupt(); stopped = false; }
     foreach(Cpanel *child, Cpanels)            if(!child->cp->stopScripts()) stopped = false;
     return stopped;
+}
+
+/*! \brief ControlPanel::scriptsRunning
+ * Returns true if a script button or script object on this panel is running.
+ */
+bool ControlPanel::scriptsRunning(void)
+{
+    foreach(Script *scrpt, scriptObj)           if(scrpt->isRunning())  return true;
+    foreach(ScriptButton *button, ScripButtons) if(button->isRunning()) return true;
+    return false;
 }
 
 /*! \brief ControlPanel::reject
