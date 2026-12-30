@@ -1,0 +1,47 @@
+MIPS_Demo control panel
+
+This panel shows most control panel features on a MIPS with an RF driver
+(channels 1-2), two DC bias boards (channels 1-16) and an ESI module
+(channels 1-2). The MIPS must be named MIPS; to use another name change
+the Define,SYS line near the top of MIPS_Demo.cfg.
+
+Left column
+  System shutdown   Turns outputs off and remembers the values; press again
+                    to restore them.
+  Save/Load method  Saves or loads every panel setting.
+  MIPS comms        Type commands to the MIPS.
+  Scripting         Script console with the full mips API.
+  Board B panel     Child panel (Cpanel) for DC bias channels 9-16.
+  Comms light       Green: connected. Red: no comms. Yellow: shut down.
+                    Set by the Monitor script.
+
+DC bias tab
+  Channels 1-16, the two board offsets, the power enable and the channel
+  groups control. Type a value and press Enter to send it.
+
+RF tab
+  RF1 (with closed loop options) and RF2. RF1 mode and RF1 limit are
+  Ccontrols built from MIPS commands.
+
+ESI DIO tab
+  ESI channels, digital outputs A-D, E (read only), Blink DIO A, and the
+  Timing generator. To use the Inject box, create an event named Inject in
+  the Timing editor.
+
+Generic tab
+  Left: Ccontrols bound to MIPS commands (readbacks, setpoint with
+  readback, mapped check box, button) and a slider that sets CH2.
+  Right: UI-only Ccontrols used by the Ramp button.
+
+Scripts tab
+  Scan CH1           Steps CH1 from 0 to 10 V and plots the readback, then
+                     restores CH1.
+  CH1-4 buttons      One script called with different arguments.
+  Ask for CH5        Asks for a value and sets CH5.
+  Run table          Steps CH2 through the table (time in mS, voltage).
+  Monitor            Runs every update cycle: status light and the CPU
+                     temperature strip chart.
+  Reset plots        Runs once at start up; press to clear the plots.
+  Save scan plot     Saves the scan plot to a file.
+
+Right-click a plot for zoom, filter, export and other options.
