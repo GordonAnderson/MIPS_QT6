@@ -221,6 +221,49 @@ private slots:
         QCOMPARE(x.errors, QStringList("main.cfg line 3, called from main.cfg line 6: N is not defined"));
     }
 
+    // ---- List ----
+    void lists()
+    {
+        QString l = "List,LENS,Entrance,Lens 1,\"Exit, last\"\n";
+        QCOMPARE(run(l + "T,${LENS[1]},${LENS[1+1]},x${LENS[ 3 ]}"), QString("T,Entrance,Lens 1,\"xExit, last\""));
+        QCOMPARE(run(l + "T,${count(LENS)},${count( LENS )*2},${LENS[count(LENS)-1]}"), QString("T,3,6,Lens 1"));
+        QCOMPARE(run("Define,SYS,QUAD\nList,LENS,Entrance,Lens 1,Exit\nFor,N,1,${count(LENS)}\nD,${LENS[N]},${SYS},${N},10,${28+30*(N-1)}\nEndFor"),
+                 QString("D,Entrance,QUAD,1,10,28|D,Lens 1,QUAD,2,10,58|D,Exit,QUAD,3,10,88"));
+        QCOMPARE(run("List,NAME,a,b\nList,CHAN,5,12\nFor,N,1,2\nD,${NAME[N]},${CHAN[N]},${CHAN[N]+1}\nEndFor"), QString("D,a,5,6|D,b,12,13"));
+        QCOMPARE(run("List,A,x,y\nIf,${A[1] == \"x\" && A[2] != \"x\"}\nT,yes\nEndIf"), QString("T,yes"));
+        QCOMPARE(run("List,A,007,1.50\nT,${A[1]},${A[2]}"), QString("T,007,1.50"));
+        QVERIFY2(x.errors.isEmpty(), qPrintable(x.errors.join("\n")));
+    }
+    void wholeLists()
+    {
+        QCOMPARE(run("List,G,1,2,4\nComboBoxList,${G}\nTab,T,1,2,3,4,${G},last"), QString("ComboBoxList,1,2,4|Tab,T,1,2,3,4,1,2,4,last"));
+        // ForEach keeps an item with a comma in one piece
+        QCOMPARE(run("List,L,a,\"b,c\"\nForEach,X,${L},d\nT,${X},${INDEX}\nEndFor"), QString("T,a,0|T,\"b,c\",1|T,d,2"));
+        QCOMPARE(run("List,A,1,2\nList,B,0,${A},3\nT,${count(B)}\nComboBoxList,${B}"), QString("T,4|ComboBoxList,0,1,2,3"));
+        // to a subroutine, as one value
+        QCOMPARE(run("List,A,x,y\nSubroutine,S,L,Y\nT,${count(L)},${L[2]},${Y}\nEndSubroutine\nCall,S,${A},7"), QString("T,2,y,7"));
+        QVERIFY2(x.errors.isEmpty(), qPrintable(x.errors.join("\n")));
+    }
+    void listAdd()
+    {
+        QCOMPARE(run("List,A\nListAdd,A,x\nIf,1\nListAdd,A,y,z\nEndIf\nT,${count(A)},${A[3]}"), QString("T,3,z"));
+        QCOMPARE(run("List,A\nForEach,X,${A}\nT,${X}\nEndFor\nT,${count(A)}"), QString("T,0"));
+        QCOMPARE(run("List,A,1\nList,A,2\nT,${count(A)},${A[1]}"), QString("T,1,2"));
+        // A subroutine works on its own copy
+        QCOMPARE(run("List,A,x\nSubroutine,S\nListAdd,A,y\nT,${count(A)}\nEndSubroutine\nCall,S\nT,${count(A)}"), QString("T,2|T,1"));
+        QVERIFY2(x.errors.isEmpty(), qPrintable(x.errors.join("\n")));
+        run("List,A,1,2\nFor,N,1,100\nListAdd,A,${A}\nEndFor");
+        QCOMPARE(int(x.errors.count()), 1);
+        QVERIFY(x.errors[0].endsWith("a list can't have more than 5000 items"));
+    }
+    void listInScript()
+    {
+        run("List,A,x,5,007x\nList,E\nScript,S\nEndScript");
+        QString fun = x.lines[x.lines.count() - 2].text;
+        QJSEngine js;
+        QCOMPARE(js.evaluate("var a = cfg('A'); a.length + a[0] + (a[1] + 1) + a[2] + cfg('E').length\n" + fun).toString(), QString("3x6007x0"));
+    }
+
     // ---- Include ----
     void includes()
     {
@@ -336,6 +379,26 @@ private slots:
             {"Include,nope.cfg", "line 2: Include file not found: nope.cfg"},
             {"Include", "line 2: Include needs a file name"},
             {"Include,main.cfg", "line 2: main.cfg includes itself"},
+            {"List,A,x,y\nT,${A[3]}", "line 3: A has 2 items, there is no item 3"},
+            {"List,A,x\nT,${A[0]}", "line 3: A has 1 item, there is no item 0"},
+            {"List,A,x,y\nT,${A[1.5]}", "line 3: the item number 1.5 of A is not a whole number"},
+            {"List,A,x,y\nT,${A[\"z\"]}", "line 3: \"z\" is not a number in ${A[\"z\"]}"},
+            {"List,A,x,y\nT,${A[1}", "line 3: missing ] in ${A[1}"},
+            {"List,A,x,y\nT,a${A}", "line 3: A is a list, use one item of it, such as A[1]"},
+            {"List,A,x,y\nT,${A == 1}", "line 3: A is a list, use one item of it, such as A[1]"},
+            {"List,A,x,y\nDefine,B,${A}", "line 3: A is a list, use one item of it, such as A[1]"},
+            {"Define,A,x\nT,${A[1]}", "line 3: A is not a list"},
+            {"Define,A,x\nT,${count(A)}", "line 3: A is not a list"},
+            {"T,${A[1]}", "line 2: A is not defined"},
+            {"T,${count(A)}", "line 2: A is not defined"},
+            {"T,${count(1)}", "line 2: count() needs the name of a list in ${count(1)}"},
+            {"List", "line 2: List needs a name"},
+            {"List,1A,x", "line 2: \"1A\" can't be used as a name"},
+            {"List,count,x", "line 2: count is a reserved name"},
+            {"List,A,${B}\nT,${A[1]},${count(A)}", "line 2: B is not defined"},
+            {"ListAdd,A,x", "line 2: there is no List A above this line"},
+            {"Define,A,1\nListAdd,A,x", "line 3: A is not a list"},
+            {"List,A\nListAdd,A", "line 3: ListAdd needs the name of a list and at least one item"},
             {"Options,a.txt,QUAD", "line 2: Options is not used in version 2 cfg files"},
             {"Next,QUAD", "line 2: Next is not used in version 2 cfg files"},
             {"T,1\nCfgVersion,2", "line 3: CfgVersion has to be the first command"},
@@ -418,7 +481,7 @@ private slots:
     {
         QRandomGenerator r(12345);
         QStringList parts = {"If,", "ElseIf,", "Else", "EndIf", "For,N,1,3", "ForEach,L,A,B", "EndFor", "Subroutine,S,A", "EndSubroutine",
-            "Call,S,1", "Define,X,", "Script,S", "EndScript", "Include,main.cfg", "${", "}", "\"", "(", ")", "X", "N", "+", "*", "/", "%", "!", "==",
+            "Call,S,1", "Define,X,", "List,A,", "ListAdd,A,", "[", "]", "count(", "Script,S", "EndScript", "Include,main.cfg", "${", "}", "\"", "(", ")", "X", "N", "+", "*", "/", "%", "!", "==",
             "&&", "||", "defined(", "min(", ",", "1", "0", "T,", "$", "INDEX", "A"};
         QElapsedTimer t;
         t.start();

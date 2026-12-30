@@ -633,6 +633,6 @@
 //	    and Connect uses it and does not search the USB ports.
 //	18.) Added CfgExpander (cfgexpander.*), which will read version 2 control
 //	    panel cfg files: ${NAME} and math in any field, If/ElseIf/Else, For and
-//	    ForEach loops, nested Subroutine calls, Include, and errors with file and
-//	    line number. Nothing uses it yet, cfg files load as before. Unit tests
+//	    ForEach loops, lists of names or values, nested Subroutine calls, Include,
+//	    and errors with file and line number. Nothing uses it yet, cfg files load as before. Unit tests
 //	    are in tests/cfgexpander_test.

@@ -2,7 +2,7 @@
 // cfgexpander.h
 //
 // CfgExpander — turns a version 2 control panel cfg file (first command
-// "CfgVersion,2") into plain cfg commands: Define, math, If, For, ForEach,
+// "CfgVersion,2") into plain cfg commands: Define, List, math, If, For, ForEach,
 // Subroutine, Call and Include are worked out here, once, when a panel loads.
 // The result has none of them left, so the widget code needs to know nothing
 // about them. Script blocks are passed through unchanged.
@@ -22,6 +22,7 @@
 #include <QMap>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 
 /*! \brief A place in a cfg file, and the Call and Include lines that led to it. */
 struct CfgPlace
@@ -48,6 +49,7 @@ class CfgExpander
 public:
     static const int maxCommands = 5000;    //!< Expanded commands, not counting script text.
     static const int maxMessages = 50;
+    static const int maxItems = 5000;       //!< Items in one list.
     static const int maxCallDepth = 32;
     static const int maxIncludeDepth = 10;
 
@@ -63,7 +65,7 @@ public:
 
     QList<CfgLine>         lines;
     QStringList            errors;          //!< "QUAD.cfg line 42: DY is not defined"
-    QMap<QString, QString> defines;         //!< Final values of the file level defines.
+    QMap<QString, QVariant> defines;        //!< Final file level names: QString, or QStringList for a list.
 
 private:
     struct Source
@@ -75,9 +77,11 @@ private:
     };
     struct Variable
     {
-        QString value;
-        bool    bad = false;                //!< Its Define had an error, already reported.
-        bool    loop = false;
+        QString     value;
+        QStringList items;
+        bool        list = false;
+        bool        bad = false;            //!< Its Define or List had an error, already reported.
+        bool        loop = false;
     };
     struct Scope
     {
@@ -105,13 +109,17 @@ private:
     void    run(Source *source, int first, int last);
     bool    include(const QString &path);
     void    doDefine(const QStringList &fields);
+    void    doList(const QStringList &fields, bool add);
+    bool    newName(const QString &name);
     void    doFor(Source *source, int line, const QStringList &fields, bool each);
     void    doSubroutine(Source *source, int line, const QStringList &fields);
-    void    doCall(const QStringList &fields);
+    void    doCall(const QStringList &raw);
     void    addScriptDefines(void);
     bool    expandField(const QString &field, QString *result);
     bool    expandFields(const QStringList &fields, QStringList *result);
     bool    isTrue(const QString &text, bool *ok);
+    const Variable *wholeList(const QString &field) const;
+    static QString listMisuse(const QString &name);
     const Variable *find(const QString &name) const;
     Scope   &defineScope(void);
     bool    step(void);

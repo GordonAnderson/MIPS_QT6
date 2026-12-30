@@ -17,6 +17,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -257,6 +258,7 @@ private:
         QString name = m.captured();
         if(take("(")) return function(name);
         const Variable *var = cfg->find(name);
+        if(take("[")) return item(name, var);
         if(skip) return number(0);
         if(var == nullptr)
         {
@@ -264,7 +266,25 @@ private:
             return Value();
         }
         if(var->bad) { fail(""); return Value(); }
+        if(var->list) { fail(listMisuse(name)); return Value(); }
         return fromText(var->value);
+    }
+    // item — NAME[n], the [ has been read. Items are numbered from 1.
+    Value item(const QString &name, const Variable *var)
+    {
+        Value  index = logicOr();
+        double n = num(index);
+        if(ok && !take("]")) fail("missing ] in ${" + s + "}");
+        if(skip || !ok) return number(0);
+        if(var == nullptr)     fail(name + " is not defined");
+        else if(var->bad)      fail("");
+        else if(!var->list)    fail(name + " is not a list");
+        else if(!same(n, std::round(n))) fail("the item number " + numberText(n) + " of " + name + " is not a whole number");
+        else if(std::round(n) < 1 || std::round(n) > var->items.count())
+            fail(name + " has " + QString::number(var->items.count()) + (var->items.count() == 1 ? " item" : " items") +
+                 ", there is no item " + numberText(n));
+        if(!ok) return Value();
+        return fromText(var->items[int(std::round(n)) - 1]);
     }
     Value function(const QString &name)
     {
@@ -276,6 +296,20 @@ private:
             if(!isName(arg)) { fail("defined() needs a name in ${" + s + "}"); return Value(); }
             pos = end + 1;
             return number(cfg->find(arg) != nullptr);
+        }
+        if(name == "count")
+        {
+            space();
+            int end = s.indexOf(')', pos);
+            QString arg = end < 0 ? QString() : s.mid(pos, end - pos).trimmed();
+            if(!isName(arg)) { fail("count() needs the name of a list in ${" + s + "}"); return Value(); }
+            pos = end + 1;
+            if(skip) return number(0);
+            const Variable *var = cfg->find(arg);
+            if(var == nullptr)  fail(arg + " is not defined");
+            else if(var->bad)   fail("");
+            else if(!var->list) fail(arg + " is not a list");
+            return number(ok ? var->items.count() : 0);
         }
         QList<double> args;
         do args.append(num(logicOr())); while(ok && take(","));
@@ -312,7 +346,7 @@ bool CfgExpander::isName(const QString &text)
 // isReserved — names that already mean something in an expression.
 bool CfgExpander::isReserved(const QString &text)
 {
-    static const QStringList names = {"INDEX", "int", "round", "abs", "min", "max", "defined"};
+    static const QStringList names = {"INDEX", "int", "round", "abs", "min", "max", "defined", "count"};
     return names.contains(text);
 }
 
@@ -615,7 +649,8 @@ bool CfgExpander::expand(const QString &fileName)
     if(!include(mainFile)) error("can't read the file");
     if(commands > maxCommands) step();      // reports it if the last command was one too many
     QHash<QString, Variable> &vars = scopes[0].vars;
-    for(auto it = vars.constBegin(); it != vars.constEnd(); ++it) defines.insert(it.key(), it.value().value);
+    for(auto it = vars.constBegin(); it != vars.constEnd(); ++it)
+        defines.insert(it.key(), it.value().list ? QVariant(it.value().items) : QVariant(it.value().value));
     if(hasScripts) addScriptDefines();
     return errors.isEmpty();
 }
@@ -752,14 +787,19 @@ void CfgExpander::run(Source *source, int first, int last)
             doDefine(raw);
             continue;
         }
+        if(cmd == "LIST" || cmd == "LISTADD")
+        {
+            doList(raw, cmd == "LISTADD");
+            continue;
+        }
+        if(cmd == "CALL")
+        {
+            doCall(raw);
+            continue;
+        }
         CfgLine l;
         l.place = here;
         if(!expandFields(raw, &l.fields)) continue;
-        if(cmd == "CALL")
-        {
-            doCall(l.fields);
-            continue;
-        }
         if(cmd == "INCLUDE")
         {
             if(l.fields.count() != 2 || l.fields[1].isEmpty()) { error("Include needs a file name"); continue; }
@@ -784,7 +824,7 @@ void CfgExpander::run(Source *source, int first, int last)
             continue;
         }
         if(l.fields[0].isEmpty()) { error("the command name is missing"); continue; }
-        static const QStringList language = {"CFGVERSION", "OPTIONS", "NEXT", "DEFINE", "IF", "ELSEIF", "ELSE", "ENDIF", "FOR",
+        static const QStringList language = {"CFGVERSION", "OPTIONS", "NEXT", "DEFINE", "LIST", "LISTADD", "IF", "ELSEIF", "ELSE", "ENDIF", "FOR",
             "FOREACH", "ENDFOR", "SUBROUTINE", "ENDSUBROUTINE", "CALL", "INCLUDE", "SCRIPT", "ENDSCRIPT"};
         if(command(l.fields) != cmd && language.contains(command(l.fields)))
         {
@@ -804,14 +844,50 @@ void CfgExpander::doDefine(const QStringList &fields)
         error("Define needs a name and one value, put a value with commas in double quotes");
         if(fields.count() < 2) return;
     }
-    if(!isName(fields[1])) { error("\"" + fields[1] + "\" can't be used as a name"); return; }
-    if(isReserved(fields[1])) { error(fields[1] + " is a reserved name"); return; }
-    const Variable *old = find(fields[1]);
-    if(old != nullptr && old->loop) { error(fields[1] + " is the name of a loop"); return; }
+    if(!newName(fields[1])) return;
     Variable var;
     // Kept if it is bad, so that its uses don't give an error each
     var.bad = fields.count() != 3 || !expandField(fields[2], &var.value);
     defineScope().vars.insert(fields[1], var);
+}
+
+// newName — checks a name that Define or List is about to set.
+bool CfgExpander::newName(const QString &name)
+{
+    const Variable *old = find(name);
+
+    if(!isName(name))                      error("\"" + name + "\" can't be used as a name");
+    else if(isReserved(name))              error(name + " is a reserved name");
+    else if(old != nullptr && old->loop)   error(name + " is the name of a loop");
+    else return true;
+    return false;
+}
+
+// doList — List,name,item,item... and ListAdd,name,item,item...
+void CfgExpander::doList(const QStringList &raw, bool add)
+{
+    Variable    var;
+    QStringList items;
+
+    if(raw.count() < (add ? 3 : 2)) { error(add ? "ListAdd needs the name of a list and at least one item" : "List needs a name"); return; }
+    if(!newName(raw[1])) return;
+    if(add)
+    {
+        const Variable *old = find(raw[1]);
+        if(old == nullptr)              { error("there is no List " + raw[1] + " above this line"); return; }
+        if(!old->list && !old->bad)     { error(raw[1] + " is not a list"); return; }
+        var = *old;
+    }
+    var.list = true;
+    if(!expandFields(raw.mid(2), &items)) var.bad = true;
+    if(var.items.count() + items.count() > maxItems)
+    {
+        error("a list can't have more than " + QString::number(maxItems) + " items");
+        items.clear();
+        var.bad = true;
+    }
+    var.items += items;
+    defineScope().vars.insert(raw[1], var);
 }
 
 // doFor — For,name,start,end[,step] and ForEach,name,item,item...
@@ -823,7 +899,7 @@ void CfgExpander::doFor(Source *source, int line, const QStringList &raw, bool e
     qint64      count;
 
     if(!expandFields(raw, &fields)) return;
-    if(each ? fields.count() < 3 : (fields.count() != 4 && fields.count() != 5))
+    if(each ? raw.count() < 3 : (fields.count() != 4 && fields.count() != 5))
     {
         error(each ? "ForEach needs a name and at least one item" : "For needs a name, start, end and an optional step");
         return;
@@ -833,8 +909,17 @@ void CfgExpander::doFor(Source *source, int line, const QStringList &raw, bool e
     if(find(fields[1]) != nullptr) { error(fields[1] + " is already defined, use another name for the loop"); return; }
     if(each)
     {
-        // An item from a define can be a list
-        for(int i = 2; i < fields.count(); i++) foreach(const QString &item, fields[i].split(",")) items.append(item.trimmed());
+        // Items of a list are taken as they are, the text of a define can hold several
+        for(int i = 2; i < raw.count(); i++)
+        {
+            const Variable *list = wholeList(raw[i]);
+            QString         text;
+            if(list != nullptr) items += list->items;
+            else if(expandField(raw[i], &text))
+            {
+                foreach(const QString &item, text.split(",")) items.append(item.trimmed());
+            }
+        }
         count = items.count();
     }
     else
@@ -890,11 +975,22 @@ void CfgExpander::doSubroutine(Source *source, int line, const QStringList &fiel
     subroutines.append(sub);
 }
 
-void CfgExpander::doCall(const QStringList &fields)
+// doCall — a value that is only ${LIST} hands the whole list to the subroutine.
+void CfgExpander::doCall(const QStringList &raw)
 {
     int found = -1;
-    QStringList counts;
+    QStringList     counts, fields;
+    QList<Variable> values;
 
+    for(int i = 0; i < raw.count(); i++)
+    {
+        const Variable *list = i < 2 ? nullptr : wholeList(raw[i]);
+        Variable var;
+        if(list != nullptr) var = *list;
+        else if(!expandField(raw[i], &var.value)) return;
+        fields.append(var.value);
+        values.append(var);
+    }
     if(fields.count() < 2) { error("Call needs the name of a Subroutine"); return; }
     for(int i = 0; i < subroutines.count(); i++)
     {
@@ -924,9 +1020,7 @@ void CfgExpander::doCall(const QStringList &fields)
     scope.subroutine = true;
     for(int i = 0; i < sub.params.count(); i++)
     {
-        Variable var;
-        var.value = fields[i + 2];
-        scope.vars.insert(sub.params[i], var);
+        scope.vars.insert(sub.params[i], values[i + 2]);
     }
     here.via.prepend("called from " + QFileInfo(back.file).fileName() + " line " + QString::number(back.line));
     scopes.append(scope);
@@ -942,12 +1036,18 @@ void CfgExpander::doCall(const QStringList &fields)
 void CfgExpander::addScriptDefines(void)
 {
     QJsonObject values;
-    for(auto it = defines.constBegin(); it != defines.constEnd(); ++it)
+    auto json = [](const QString &text)
     {
         double number;
         // Long digit strings, such as serial numbers, don't fit a number exactly
-        if(isNumber(it.value(), &number) && it.value().length() <= 15) values.insert(it.key(), number);
-        else values.insert(it.key(), it.value());
+        return isNumber(text, &number) && text.length() <= 15 ? QJsonValue(number) : QJsonValue(text);
+    };
+    for(auto it = defines.constBegin(); it != defines.constEnd(); ++it)
+    {
+        if(it.value().userType() != QMetaType::QStringList) { values.insert(it.key(), json(it.value().toString())); continue; }
+        QJsonArray items;
+        foreach(const QString &item, it.value().toStringList()) items.append(json(item));
+        values.insert(it.key(), items);
     }
     QStringList script = {"Script,Common",
         "function cfg(name) { var d = " + QString::fromUtf8(QJsonDocument(values).toJson(QJsonDocument::Compact)) +
@@ -988,6 +1088,20 @@ CfgExpander::Scope &CfgExpander::defineScope(void)
     return scopes[i];
 }
 
+// wholeList — returns the list if a field is only ${LIST}, else nullptr.
+const CfgExpander::Variable *CfgExpander::wholeList(const QString &field) const
+{
+    if(!field.startsWith("${") || !field.endsWith("}")) return nullptr;
+    QString name = field.mid(2, field.length() - 3).trimmed();
+    const Variable *var = isName(name) ? find(name) : nullptr;
+    return var != nullptr && var->list && !var->bad ? var : nullptr;
+}
+
+QString CfgExpander::listMisuse(const QString &name)
+{
+    return name + " is a list, use one item of it, such as " + name + "[1]";
+}
+
 // expandField — replaces every ${...} in a field. $${ gives a literal ${.
 bool CfgExpander::expandField(const QString &field, QString *result)
 {
@@ -1009,7 +1123,7 @@ bool CfgExpander::expandField(const QString &field, QString *result)
         if(end < 0) { error("missing } after ${"); return false; }
         QString inside = field.mid(start + 2, end - start - 2), value, why;
         const Variable *var = isName(inside.trimmed()) ? find(inside.trimmed()) : nullptr;
-        if(var != nullptr && !var->bad) value = var->value;     // a plain name keeps its text, 007 stays 007
+        if(var != nullptr && !var->bad && !var->list) value = var->value;     // a plain name keeps its text, 007 stays 007
         else if(!Expression(this, inside).evaluate(&value, &why))
         {
             if(!why.isEmpty()) error(why);
@@ -1025,6 +1139,7 @@ bool CfgExpander::expandField(const QString &field, QString *result)
     return true;
 }
 
+// expandFields — a field that is only ${LIST} becomes one field for each item.
 bool CfgExpander::expandFields(const QStringList &fields, QStringList *result)
 {
     bool ok = true;
@@ -1033,6 +1148,8 @@ bool CfgExpander::expandFields(const QStringList &fields, QStringList *result)
     foreach(const QString &field, fields)
     {
         QString value;
+        const Variable *list = wholeList(field);
+        if(list != nullptr) { *result += list->items; continue; }
         if(!expandField(field, &value)) ok = false;
         result->append(value);
     }
