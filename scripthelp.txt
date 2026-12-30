@@ -173,6 +173,12 @@ capture functions. These are listed in the MIPS Host Application User Manual,
 section 13. When the scripting window is opened from the Tools menu these 
 functions return an empty value (false, 0 or an empty string).
 
+Scripts in a version 2 control panel file (its first command is CfgVersion,2) can 
+also read the names defined in the file: cfg("NAME") returns the value of 
+Define,NAME,value. A number is returned as a number. A List is returned as an array, 
+its first item is cfg("NAME")[0]. This does not work in the scripting window or in 
+script files loaded from disk.
+
 Below are a few example scripts you can use to learn how the system works and 
 build on to address your specific needs. Scripting is a powerful capability and 
 can allow you to automate the process of collecting data while scanning parameter 

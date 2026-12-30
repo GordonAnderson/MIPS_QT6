@@ -659,3 +659,6 @@
 //	    it. Dragging tries another place on the screen and copies the new x,y, the
 //	    cfg file is not changed. Controls don't respond while it is on. Esc turns
 //	    it off and puts everything back. New files: positiontool.*.
+//	23.) Updated the general help (Appendix C) and script help for the current
+//	    control panel commands and version 2 cfg files. Added MIPS_Demo_v2.cfg, the
+//	    MIPS_Demo panel as a version 2 file, in examples/MIPS_Demo.

@@ -151,6 +151,14 @@ via **Tools → Load configuration...**. A panel can:
 - Expose a TCP server for remote control from external software
 - Communicate with external processes via ZeroMQ
 
+A file that starts with `CfgVersion,2` can also use names and math in any field,
+lists, loops, `If`, nested subroutines and `Include`. It is checked before it is
+loaded, and errors are listed with file and line number. Files without it load as
+before. **Reload panel** and **Show positions**, in the panel's right-click menu,
+help while editing the file.
+
+[`examples/MIPS_Demo`](examples/MIPS_Demo) has the same panel in both versions.
+
 See the [User Manual](https://github.com/GordonAnderson/MIPS-Resources) for
 the complete `.cfg` syntax and scripting API reference.
 

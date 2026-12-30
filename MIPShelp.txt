@@ -220,11 +220,11 @@ Tools
    their specific application. At the time of this writing there are several
    custom control control panels developed for various customers.  We will work
    with you to develop a custom control panel (usually at no cost) or you can
-   use the user defined control panel option. The Select… menu option allows you
-   to select a user defined control panel that can be defined by a simple text file.
-   When you press this select option you will see a file selection dialog asking
-   you to select a .cp file. This file defines your custom control panel. Please
-   see Appendix C for more details on this file format.
+   use the user defined control panel option. The Load configuration... menu option
+   allows you to select a user defined control panel that is defined by a simple text
+   file. You will see a file selection dialog asking you to select a .cfg file. This
+   file defines your custom control panel. Please see Appendix C for more details on
+   this file format.
 
 Appendix A: MIPS install details
 
@@ -343,118 +343,185 @@ system inoperable. If this happens you can recover by the following procedure:
 Appendix C: User Definable Control Panels
 
 User defined control panels are created by a text file that the user generates. This
-text file contains instructions that the MIPS application uses to create a control
+text file contains commands that the MIPS application uses to create a control
 panel that describes your system and how the MIPS signals are used to control your
 instrument. MIPS control panels can be created using signals from multiple MIPS
-systems, this allows you to create very complex systems. Control panels display a
-single page or screen but you can create several control panels for a single system.
-
-To load a control plane select the “Select…” option under the Tools menu and then
-select your configuration file, extension .cfg is recommended. MIPS will then open
-this file and create the control panel.
+systems, this allows you to create very complex systems. A panel can have tabs, and
+buttons that open other panels.
 
 Make sure you have first connected to your MIPS systems using the “Find MIPS and
-Connect” button on the System tab. This will search your system and connect to your
-MIPS systems. This function will read the MIPS system names and these names will be
-used in defining the signals. So make sure you have defined unique names for each of
-your MIPS systems.
+Connect” button on the System tab. This function will read the MIPS system names and
+these names are used in the control panel file. So make sure you have defined unique
+names for each of your MIPS systems.
 
-After you have selected your control panel file the main MIPS dialog will switch to
-the System tab and minimize. You should not use the main dialog when running a
-control panel.
+To load a control panel select “Load configuration...” under the Tools menu and then
+select your configuration file, extension .cfg is recommended. The main MIPS dialog
+will minimize. You should not use the main dialog when running a control panel.
 
-You can create a control panel file using any text editor to enter configuration
-commands defined below. The MIPS app install files in an example called names
-example.cfg. This example cfg file illustrates most of the features and provides a
-framework you can use to build your own control panel. If you are using the MAC
-version of the MIPS application you will find the examples in the MIPS application
-bundle in the examples folder. We recommend you copy the examples from the app
-bundle to a folder on your MAC.
+You can create a control panel file using any text editor. The MIPS_Demo folder, in
+the examples folder of the MIPS_QT6 repository on GitHub, has a panel that shows most
+of the features: MIPS_Demo.cfg, and MIPS_Demo_v2.cfg, the same panel as a version 2
+file. The MIPS Host Application User Manual, sections 7 to 15, has the details of
+every command and of the scripts.
 
-Below are the commands that you can use in the control panel .cfg file:
+
+Right click menu
+
+Right click the background of a control panel for these options:
+
+   •    Comments opens a window for notes that are saved with the settings.
+   •    Reload panel closes the panel and opens its cfg file again in the same place.
+        Edit the cfg file, save it, then use this to see the change. The MIPS systems
+        stay connected. The “On exit” script runs as the panel closes and StartUp
+        runs as it opens. Settings you typed that are not in the MIPS systems are
+        lost, use the Save button first if you need them.
+   •    Show positions (version 2 files) helps you to place controls, see below.
+   •    Save this Control Panel (version 1 files) saves a copy of the cfg file.
+   •    General help, MIPS commands and Script help show the help files. This control
+        panel help shows your own help file, if the panel has one.
+   •    Open data log and Close data log record the panel's values in a file.
+
+
+Commands
+
+Each line of the file is a command, its fields are separated by commas. Upper and
+lower case are the same in command names, not in the names of controls and systems.
+Positions and sizes are in pixels, from the top left corner of the panel, tab or
+group box the control is in. Fields in [ ] are optional.
+
+Panel:
 
    •    Any line starting with a # character is considered a comment and ignored.
-   •    size,x,y defines the size of the control panel in pixels
-   •    image,filename.jpg defines a background image, make sure you include a full
-        path to the file. The image is stretched to fit the size of your control
-        panel.
-   •    Help,filename defines a full path and file name to a text file that contains
-        help information for the control panel you are creating. This help file can
-        be displayed by right clicking your mouse on the control panel and then
-        selecting the “This control panel help” option. You can use any text editor
-        to create the help file and include information specific to your application.
-   •    TextLabels,number defines the number of text label commands that will follow
-        this command.
-   •    TextLabel,this is a label,font,x,y This command will place a label at a user
-        defined location and use the font size defined.
-   •    Shutdown,button name,x,y This command will add a System shutdown button to
-        your control panel at the location defined. Pressing this button will turn
-        off all DC bias voltages and reduce all RF drive level to 0.
-   •    SaveLoad,save name, load name,x,y This command will add save and load buttons
-        to the control panel. This allows you to save and restore all your system
+   •    size,x,y defines the size of the control panel
+   •    image,filename defines a background image, stretched to fit the panel. Files
+        are looked for as given, then in the folder of the cfg file, then in the
+        folder of the application.
+   •    Help,filename defines a text file with help for your control panel, shown by
+        “This control panel help” in the right click menu.
+   •    TextLabel,this is a label,font,x,y
+   •    ImageBox,filename,width,height,x,y
+   •    Shutdown,button name,x,y adds a System shutdown button. Pressing it turns off
+        the DC bias supplies, ESI, RF drive and ARB channels. Press it again to
+        restore them.
+   •    SaveLoad,save name,load name,x,y adds buttons that save and restore all your
         settings.
-   •    InitParms,filename.ini This command will open the filename and execute all
-        the MIPS commands found. This is intended to perform setup when the control
-        panel loads. The MIPS commands in the file must be formatted as follows:
-        MIPSname,command.
-   •    MIPScomms,x,y This command will add a button to your control panel that when
-        pressed will allow you to send commands to a select MIPS system.
-   •    DCBgroups,x,y This command places a DCbias groups box on the control panel.
-        This box allows you to define DC bias channels that are group together;
-        changing one member of a group will change them all by the same amount.
-   •    Script,x,y This command places a scripting box on your control panel. This
-        allows you to define a script to control your instrument.
-   •    RFchannels,number This command defines the number of RF channels that follow
-        this command.
-   •    RFchannel,name,MIPS name,chan,x,y This command defines a RF channel, its
-        name, the MIPS system name, the MIPS system RF channel number, and its x,y
-        location.
-   •    DCBchannels,number This command defines the number of DC bias channels that
-        follow this command.
-   •    DCBchannel,name, MIPS name, chan,x,y This command defines a DC bias channel,
-        its name, the MIPS system name, the MIPS system DC bias channel number, and
-        its x,y location.
-   •    DCBoffsets,number This command defines the number of DC bias offset that
-        follow this command.
-   •    DCBoffset,name,MIPS name,x,y This command defines a DC bias channel offset
-        control, its name, the MIPS system name, and its x,y location.
-   •    DIOchannels,number This command defines the number of DIO channels that
-        follow this command.
-   •    DIOchannel,name,MIPS name,chan,x,y This command defines a DIO channel,
-        its name, the MIPS system name, the MIPS system DIO channel number, and
-        its x,y location.
-   •    ESIchannels,number This command defines the number of ESI channels that
-        follow this command.
-   •    ESIchannel,name,MIPS name, chan,x,y This command defines a ESI channel,
-        its name, the MIPS system name, the MIPS ESI channel number, and its x,y
-        location.
-   •    ARBchannels,number This command defines the number of ARB channels that
-        follow this command.
-   •    ARBchannel,name,MIPS name,chan,x,y This command defines a ARB channel,
-        its name, the MIPS system name, the MIPS ARB channel number, and its x,y
-        location.
-   •    IFT,name,MIPS name,x,y This command display an IFT (Ion Trapping Funnel)
-        control box on your control panel. This allows you to generate the timing
-        needed to control a trapping funnel. You define the IFT name, the MIPS name
-        where the signals are generated, and its x,y location.
-   •    Grid1,name This command has to follow the IFT command. This command defines
-        the name of the signal used for Grid 1.
-   •    Grid2,name This command has to follow the IFT command. This command defines
-        the name of the signal used for Grid 2.
-   •    Grid3,name This command has to follow the IFT command. This command defines
-        the name of the signal used for Grid 3.
-   •    Enable,chan This command has to follow the IFT command. This command will
-        cause the IFT timing generation to include an enable signal to go active
-        during the acquire interval. The chan is the MIPS channel number, i.e. A
-   •    Acquire,program name,filename,tofscans This command is used to enable a
-        program to acquire data. The parameter “program name” defines the full path
-        and name of an external application that is called to acquire data. If the
-        parameter filename is defined then the user will be asked for a location
-        to save the date and the external program will be passed a filename. If
-        the parameter tofscans is present then the total number of tof scans to
-        acquire is calculated and passed to the external program.
-   •    RFAMPchannels,number This command defines the number of RFamp channels that
-        follow this command.
-   •    RFAMP,name,MIPS name,chan,x,y This command defines a RFamp channel, its name,
-        the MIPS system name, the MIPS RFamp channel (or module) number, and its x,y
-        location.
+   •    MIPScomms,x,y adds a button that lets you send commands to a MIPS system.
+   •    Script,x,y adds a button that opens the scripting window.
+   •    CPbutton,name,filename,x,y adds a button that closes this panel and loads
+        another.
+   •    Cpanel,name,filename,x,y adds a button that opens another panel next to this
+        one.
+   •    InitParms,filename sends all the MIPS commands in the file as the panel loads.
+        Each line of the file is: MIPS name,command
+   •    SendCommand,MIPS name,command sends one command as the panel loads.
+   •    TCPserver,port allows other programs to control the panel.
+   •    Define,name,value In a version 1 file every later field that is exactly name
+        is replaced by value. See below for version 2.
+
+Tabs and group boxes:
+
+   •    Tab,name,width,height,x,y,page 1,page 2,...
+   •    TabSelect,name,page The commands up to TabSelectEnd are placed on this page.
+   •    GroupBox,title,width,height,x,y The commands up to GroupBoxEnd are placed in
+        the box. Add visible width,visible height to make a box that scrolls.
+
+MIPS channels:
+
+   •    DCBchannel,name,MIPS name,chan,x,y
+   •    DCBoffset,name,MIPS name,chan,x,y where chan is any channel on the board
+   •    DCBenable,name,MIPS name,x,y
+   •    DCBgroups,x,y lets you group DC bias channels. Changing one member of a group
+        changes them all by the same amount.
+   •    RFchannel,name,MIPS name,chan,x,y
+   •    RFCchannel,name,MIPS name,chan,x,y is the same with closed loop control.
+   •    RFAMP,name,MIPS name,chan,x,y
+   •    DIOchannel,name,MIPS name,chan,x,y[,TRUE] TRUE makes it read only.
+   •    ESIchannel,name,MIPS name,chan,x,y
+   •    ARBchannel,name,MIPS name,chan,x,y
+   •    ADCchannel,name,MIPS name,chan,x,y[,m,b,units,format]
+   •    DACchannel,name,MIPS name,chan,x,y[,m,b,units,format]
+   •    COMPRESSOR,name,MIPS name,x,y
+   •    TIMING,name,MIPS name,x,y is the timing generator. These commands follow it:
+        EventControl,name,event,x,y  FileName,name  FrameCntAdj,n
+        AlwaysGenerate,YES  Acquire,program
+
+General controls:
+
+   •    Ccontrol,name,MIPS name,type,get,set,readback,units,x,y[,STRING] makes a
+        control from any MIPS commands. The type is LineEdit, Button, CheckBox or
+        ComboBox. Use _ for a comma in the commands. Leave the MIPS name blank, or
+        use UI, for a control that is only used by scripts.
+   •    ComboBoxList,item 1,item 2,... follows a ComboBox and defines its choices.
+   •    SkipCount,n The Ccontrols after this are read every n updates.
+   •    Slider,name,H or V,min,max,length,x,y
+   •    Table,name,rows,columns,width,height,x,y
+   •    PlotData,name,y axis,x axis,number of graphs,width,height,x,y
+   •    StatusLight,name,x,y
+   •    TextMessage,name,x,y
+
+Scripts:
+
+   •    Script,name The lines up to EndScript are a script. The script named Common is
+        added to all the others.
+   •    ScriptButton,name,script,x,y adds a button that runs a script.
+        CallOnStart,TRUE after it also runs it once when the panel opens, and
+        CallOnUpdate,TRUE runs it every update.
+   •    ScriptObj,name,script[,call] makes a script that other scripts and controls
+        can run. ScriptObj,StartUp,StartUp runs StartUp when the panel opens.
+
+Reusing commands:
+
+   •    Subroutine,name,parameter 1,parameter 2,... The lines up to EndSubroutine are
+        used each time the subroutine is called.
+   •    Call,name,value 1,value 2,...
+
+
+Version 2 files
+
+Make CfgVersion,2 the first command and the file can also use names and math in any
+field, lists, loops and If. The file is checked before it is loaded. If there is an
+error the panel is not loaded, and a window lists every error with its file and line
+number. A system that is not connected is only a warning. Files without this command
+work as they always have.
+
+   •    Define,name,value then ${name} anywhere in a field is replaced by the value.
+        Without ${ } a name is not replaced. Use $${ to show ${ as text.
+   •    ${ } can have math: + - * / % and ( ), compare: == != < <= > >=, logic:
+        && || !, and the functions int, round, abs, min, max, defined and count.
+        For example ${Y0 + 30*N}. Put text in quotes: ${MODE == "RF"}
+   •    List,name,item 1,item 2,... and ListAdd,name,item,... ${name[1]} is the first
+        item and ${count(name)} the number of items. A field that is only ${name}
+        puts in every item, for example ComboBoxList,${name}
+   •    If,${...} ElseIf,${...} Else and EndIf select the lines that are used.
+   •    For,N,first,last[,step] up to EndFor repeats lines, ${N} is the number.
+   •    ForEach,item,${name} up to EndFor repeats lines for each item of a list.
+        ${INDEX} counts from 0 in both loops.
+   •    Subroutine and Call: parameters are used as ${parameter}. A subroutine can use
+        the defines of the file and call other subroutines. It has to be defined
+        before it is called. A whole list can be given as one value.
+   •    Include,filename reads the commands in another file.
+   •    A script reads a define with cfg("name"). A list is an array, its first item
+        is [0].
+   •    Quotes can be used in any field that has a comma in it, "" is a quote.
+
+This example makes four DC bias channels with your own names, and an RF channel if
+RF is not 0:
+
+        CfgVersion,2
+        size,300,260
+        Define,SYS,MIPS
+        Define,RF,1
+        List,LENS,Entrance,Lens 1,Lens 2,Exit
+        For,N,1,${count(LENS)}
+          DCBchannel,${LENS[N]},${SYS},${N},10,${10 + 30*(N-1)}
+        EndFor
+        If,${RF}
+          RFchannel,Quad,${SYS},1,10,140
+        EndIf
+
+Show positions, in the right click menu, shows the x,y of what you point at. Point at
+a control for its name, position, size and the line in the cfg file that made it.
+Click to copy the x,y of a control or an empty place. Drag a control to try another
+place, this copies its new x,y. Paste it into the cfg file, it is not changed for you.
+The controls do not respond while this is on. Press Esc, or select it again, to turn it off, the controls go back to
+where the cfg file has them. Then use Reload panel to see your change.

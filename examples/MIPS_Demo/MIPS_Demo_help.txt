@@ -3,7 +3,8 @@ MIPS_Demo control panel
 This panel shows most control panel features on a MIPS with an RF driver
 (channels 1-2), two DC bias boards (channels 1-16) and an ESI module
 (channels 1-2). The MIPS must be named MIPS; to use another name change
-the Define,SYS line near the top of MIPS_Demo.cfg.
+the Define,SYS line near the top of MIPS_Demo.cfg, or in
+MIPS_Demo_v2_common.cfg for the version 2 panel.
 
 Left column
   System shutdown   Turns outputs off and remembers the values; press again
