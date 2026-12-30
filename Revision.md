@@ -615,3 +615,7 @@
 //	    was built from, e.g. "Version 2.25-dev (commit 99cd028)", so -dev builds
 //	    with the same version number can be told apart. MIPS.pro takes it from
 //	    GITHUB_SHA, which GitHub Actions sets; other builds show "local build".
+//	14.) Fixed: the cfg command SendCommand,<name>,... sent the wrong text when
+//	    <name> was a Define, e.g. "SendCommand,SYS,SDCPWR,ON" sent
+//	    "Command,SYS,SDCPWR,ON". Define names are now also replaced in the
+//	    command itself. tests/cfgbaseline_test checks how cfg files are read.

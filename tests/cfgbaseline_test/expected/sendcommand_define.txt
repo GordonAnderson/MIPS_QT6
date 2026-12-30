@@ -1,8 +1,8 @@
 Define | QUAD | QUAD
 Define | 600000 | 600000
 SendCommand | QUAD | SDCPWR | ON
-  sends to [QUAD]: [Command,SYS,SDCPWR,ON]
+  sends to [QUAD]: [SDCPWR,ON]
 SendCommand | QUAD | SRFATMINF | 600000
-  sends to [QUAD]: [Command,SYS,SRFATMINF,FMIN]
+  sends to [QUAD]: [SRFATMINF,600000]
 SendCommand | QUAD | SDCPWR | OFF
   sends to [QUAD]: [SDCPWR,OFF]

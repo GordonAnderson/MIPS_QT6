@@ -907,8 +907,9 @@ void ControlPanel::loadConfig(QString fileName)
             }
             if((resList[0].toUpper() == "SENDCOMMAND") && (resList.length()>2))
             {
-                // Send a command to the selected MIPS system
-                SendCommand(resList[1],line.mid(line.indexOf(resList[1]) + resList[1].length() + 1) + "\n");
+                // Send a command to the selected MIPS system. The command is built from
+                // the fields, not from the line as read, so Define names are replaced.
+                SendCommand(resList[1],QStringList(resList.mid(2)).join(",") + "\n");
             }
             if((resList[0].toUpper() == "HELP") && (resList.length()==2))
             {
