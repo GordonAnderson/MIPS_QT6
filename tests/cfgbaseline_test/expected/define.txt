@@ -1,0 +1,9 @@
+size | 400 | 300
+Define | QUAD | QUAD
+Define | 1 | 1
+Define | SYS | QUAD
+Define | 1 | 2
+DCBchannel | CH1 | QUAD | 1 | 10 | 20
+Ccontrol | Mode | QUAD | ComboBox | GRFMODE_BD | SRFMODE_BD |  |  | 10 | 40
+TextLabel | SYS | 11 | 10 | 60
+TextLabel | spaced text | 11 | 10 | 80

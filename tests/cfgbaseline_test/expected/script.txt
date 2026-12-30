@@ -1,0 +1,6 @@
+size | 400 | 300
+Define | QUAD | QUAD
+ScriptObj | StartUp | StartUp
+Script | 10 | 20
+TextLabel | after | 11 | 10 | 90
+script StartUp: 51 characters, crc 41611

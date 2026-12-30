@@ -1,0 +1,7 @@
+SendCommand | QUAD | SDCPWR | ON
+  sends to [QUAD]: [SDCPWR,ON]
+SendCommand | QUAD | SRFATMINF | 600000
+  sends to [QUAD]: [SRFATMINF,600000]
+SendCommand | MIPS-2 | STBLDAT;0:[1:2 | 3:4];
+  sends to [MIPS-2]: [STBLDAT;0:[1:2,3:4];]
+SendCommand | QUAD

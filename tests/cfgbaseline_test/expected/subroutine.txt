@@ -1,0 +1,15 @@
+size | 400 | 300
+Define | QUAD | QUAD
+TextLabel | top | 11 | 10 | 5
+Call | Row | CH1 | 1 | 30
+DCBchannel | CH1 | SYS | 1 | 10 | 30
+EndSubroutine
+Call | Row | CH2 | 2 | 60
+DCBchannel | CH2 | SYS | 2 | 10 | 60
+EndSubroutine
+Call | Row | label
+TextLabel | label | 11 | 10 | 10
+EndSubroutine
+Call | Row | wrong | count
+Call | None | 1
+TextLabel | end | 11 | 10 | 90

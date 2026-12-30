@@ -1,0 +1,4 @@
+size | 400 | 300
+DCBchannel |  CH1 |  MIPS |  1 |  10 |  20
+TextLabel | indented | 11 | 10 | 40
+ScriptButton | Go | S | call(1,2) | 10 | 60
