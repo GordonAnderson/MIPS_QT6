@@ -246,7 +246,14 @@ bool Properties::Load(QString fileName)
         {
             line = stream.readLine();
             QStringList r = line.split(",");
-            if(r.count() == 2)
+            // Tested first: a list with one address also has two fields
+            if(r[0] == "MIPS_TCPIP")
+            {
+                ui->comboTCPIPlist->clear();
+                for(int i = 1; i < r.count(); i++)
+                    ui->comboTCPIPlist->addItem(r[i]);
+            }
+            else if(r.count() == 2)
             {
                 if(r[0] == "DataFilePath")           ui->leDataFilePath->setText(r[1]);
                 else if(r[0] == "MethodesPath")      ui->leMethodesPath->setText(r[1]);
@@ -266,12 +273,6 @@ bool Properties::Load(QString fileName)
                 else if(r[0] == "WheelSensitivity")  ui->leWheelSensitivity->setText(r[1]);
                 else if(r[0] == "ControlPanelEdit")  ui->chkEnableControlEdit->setChecked(r[1]  == "TRUE");
                 else if(r[0] == "LassoZoom")         ui->chkEnableLasso->setChecked(r[1]        == "TRUE");
-            }
-            else if(r.count() >= 1 && r[0] == "MIPS_TCPIP")
-            {
-                ui->comboTCPIPlist->clear();
-                for(int i = 1; i < r.count(); i++)
-                    ui->comboTCPIPlist->addItem(r[i]);
             }
         } while(!line.isNull());
         file.close();

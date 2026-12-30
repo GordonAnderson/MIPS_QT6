@@ -628,3 +628,6 @@
 //	    closed, usually before it did anything. The panel now waits for it to
 //	    finish, up to 30 seconds. Panels with an "On exit" script will start to
 //	    send its commands when they close.
+//	17.) Fixed: a TCP/IP list with exactly one address was saved in the
+//	    properties file but not loaded. When the list has an address, Find MIPS
+//	    and Connect uses it and does not search the USB ports.
