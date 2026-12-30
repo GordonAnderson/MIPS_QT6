@@ -73,6 +73,8 @@ qt_add_executable(MIPS WIN32 MACOSX_BUNDLE
     twave.cpp twave.h
     zmqworker.cpp zmqworker.h
     cfgexpander.cpp cfgexpander.h
+    cfgchecker.cpp cfgchecker.h
+    cfgmessages.cpp cfgmessages.h
     GAACEDiscovery.cpp GAACEDiscovery.h
 )
 

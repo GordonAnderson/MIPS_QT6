@@ -20,7 +20,10 @@
 #include "cdirselectiondlg.h"
 #include "scriptingconsole.h"
 #include "Utilities.h"
+#include "cfgchecker.h"
+#include "cfgmessages.h"
 
+#include <QBuffer>
 #include <QPixmap>
 #include <QEventLoop>
 #include <QCoreApplication>
@@ -140,7 +143,14 @@ void ControlPanel::loadConfig(QString fileName)
     int NextRecord;
     QList<Define *> savedDefines;
     float StepSize = 1.0;
-    QFile file(fileName);
+    // A version 2 file is expanded to plain commands first, and those are read below
+    // in place of the file. A version 1 file is read as it is.
+    QByteArray expanded;
+    cfgVersion = CfgExpander::fileVersion(fileName) == 1 ? 1 : 2;
+    if((cfgVersion == 2) && !expandConfig(fileName, &expanded)) return;
+    QFile   cfgFile(fileName);
+    QBuffer cfgBuffer(&expanded);
+    QIODevice &file = cfgVersion == 2 ? static_cast<QIODevice &>(cfgBuffer) : cfgFile;
     ControlPanelFile = fileName;
     if(properties != nullptr) properties->Log("Control panel loaded: " + ControlPanelFile);
     MIPSnames.clear();
@@ -182,6 +192,8 @@ void ControlPanel::loadConfig(QString fileName)
                 else resList += lineList[i].remove(0,1).split(",");
             }
             else resList = line.trimmed().split(",");
+            // Expanded lines have their own rules for quotes
+            if(cfgVersion == 2) resList = CfgExpander::splitFields(line);
 
             // Look for the Options command. This command defines an Options file on
             // the defined MIPS system. This file contins config file options to allow
@@ -867,6 +879,7 @@ void ControlPanel::loadConfig(QString fileName)
                 if(TC.count() > 0)
                 {
                     TC.last()->AD->Acquire = line.mid(line.indexOf(",")+1);
+                    if(cfgVersion == 2) TC.last()->AD->Acquire = QStringList(resList.mid(1)).join(",");
                     #ifdef Q_OS_MAC
                     if(TC.last()->AD->Acquire .startsWith("~")) TC.last()->AD->Acquire  = QDir::homePath() + "/" + TC.last()->AD->Acquire .mid(2);
                     #endif
@@ -1065,6 +1078,35 @@ void ControlPanel::loadConfig(QString fileName)
                 m_discovery, &GAACEDiscovery::start);
         m_discoveryTimer->start();
     }
+}
+
+/*! \brief ControlPanel::expandConfig
+ * Reads and checks a version 2 cfg file. Returns false, and lists the errors in a
+ * window, if it can't be loaded. Warnings are listed too, by the main panel only:
+ * its check includes the child panels.
+ */
+bool ControlPanel::expandConfig(QString fileName, QByteArray *expanded)
+{
+    CfgChecker checker;
+
+    foreach(Comms *system, Systems) checker.systems.append(system->MIPSname);
+    checker.appFolder = applicationFolder();
+    bool good = checker.check(fileName);
+    if(properties != nullptr)
+    {
+        foreach(QString message, checker.errors)   properties->Log("Control panel error: " + message);
+        foreach(QString message, checker.warnings) properties->Log("Control panel warning: " + message);
+    }
+    bool mainChecked = (parentCP != nullptr) && (parentCP->cfgVersion == 2);
+    if(!good || (!checker.warnings.isEmpty() && !mainChecked))
+    {
+        CfgMessages *messages = new CfgMessages(fileName, checker.errors, checker.warnings);
+        messages->show();
+        // The panel is shown after this, bring the messages back in front of it
+        QTimer::singleShot(500, messages, [messages]() { messages->raise(); messages->activateWindow(); });
+    }
+    *expanded = checker.expander.text().toUtf8();
+    return good;
 }
 
 // Called once per new device found in a discovery cycle.
@@ -1334,18 +1376,25 @@ QString ControlPanel::findFile(QString filename, QString possiblePath)
     QString fn = QFileInfo(filename).fileName();
     if(QFileInfo::exists(filename)) return filename;
     if(QFileInfo::exists(possiblePath + QDir::separator() + fn)) return possiblePath + QDir::separator() + fn;
+    QString ap = applicationFolder();
+    if(!ap.isEmpty() && QFileInfo::exists(ap + fn)) return ap + fn;
+    return "";
+}
+
+/*! \brief ControlPanel::applicationFolder
+ * Returns the folder the application is in, ending in a separator, or an empty
+ * string if it can't be found.
+ */
+QString ControlPanel::applicationFolder(void)
+{
 #ifdef Q_OS_MAC
     QString ext = ".app";
 #else
     QString ext = ".exe";
 #endif
     int i = QApplication::applicationFilePath().indexOf(QApplication::applicationName() + ext);
-    if(i != -1)
-    {
-        QString ap = QApplication::applicationFilePath().left(i);
-        if(QFileInfo::exists(ap + fn)) return ap + fn;
-    }
-    return "";
+    if(i == -1) return "";
+    return QApplication::applicationFilePath().left(i);
 }
 
 /*! \brief ControlPanel::isComms
@@ -1372,7 +1421,7 @@ void ControlPanel::popupHelp(QPoint qp)
     statusMessage("X= " + QString::number(qp.x()) + ",Y= " + QString::number(qp.y()));
     contextMenu2Dplot = new QMenu(tr("Help options"),this);
     contextMenu2Dplot->addAction(Comments);
-    contextMenu2Dplot->addAction(SaveCP);
+    if(cfgVersion == 1) contextMenu2Dplot->addAction(SaveCP);   // the user edits version 2 files
     contextMenu2Dplot->addAction(GeneralHelp);
     contextMenu2Dplot->addAction(MIPScommands);
     contextMenu2Dplot->addAction(ScriptHelp);

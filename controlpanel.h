@@ -135,6 +135,8 @@ private:
     TCPserver *tcp;
     void    msDelay(int ms);
     void    loadConfig(QString fileName);
+    bool    expandConfig(QString fileName, QByteArray *expanded);
+    QString applicationFolder(void);
     void    wireDiscoveredDevice(Comms *comms);
     QMenu   *contextMenu2Dplot;
     QAction *Comments;
@@ -148,6 +150,7 @@ private:
     QString HelpFile;
     QString LogFile;
     QString ControlPanelFile;
+    int     cfgVersion = 1;                 //!< From CfgVersion in the cfg file, 1 if it has none.
     QString MIPSnames;
     QRandomGenerator generator;
     int              updateCount;

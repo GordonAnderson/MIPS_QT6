@@ -86,6 +86,7 @@ QString Cpanel::ProcessCommand(QString cmd)
 void Cpanel::pbButtonPressed(void)
 {
     pbButton->setDown(false);
+    if(!cp->LoadedConfig) return;       // its cfg has errors, they were listed when it was loaded
     cp->show();
     cp->raise();
 }

@@ -27,6 +27,8 @@ struct ScriptString { QString Name, ScriptText; };
 static QList<Define *> Defines;
 static QList<ScriptString *> scriptStr;
 static QString SendMess(QString, QString) { return "?"; }    // no MIPS: no Options file
+static const int cfgVersion = 1;
+struct CfgExpander { static QStringList splitFields(QString) { return QStringList(); } };   // version 2 only
 static bool SendCommand(QString name, QString message)
 {
     printf("  sends to [%s]: [%s]\n", qPrintable(name), qPrintable(message.trimmed()));

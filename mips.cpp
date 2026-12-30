@@ -737,6 +737,9 @@ void MIPS::SelectCP(QString fileName)
     if(!c->LoadedConfig)
     {
         delete c;
+        // A CPbutton may have closed the last panel to open this one
+        this->setWindowState(Qt::WindowActive);
+        ui->tabMIPS->setDisabled(false);
         return;
     }
     connect(c, &ControlPanel::DialogClosed, this, &MIPS::CloseControlPanel);

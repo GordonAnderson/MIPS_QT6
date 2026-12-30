@@ -631,8 +631,12 @@
 //	17.) Fixed: a TCP/IP list with exactly one address was saved in the
 //	    properties file but not loaded. When the list has an address, Find MIPS
 //	    and Connect uses it and does not search the USB ports.
-//	18.) Added CfgExpander (cfgexpander.*), which will read version 2 control
-//	    panel cfg files: ${NAME} and math in any field, If/ElseIf/Else, For and
-//	    ForEach loops, lists of names or values, nested Subroutine calls, Include,
-//	    and errors with file and line number. Nothing uses it yet, cfg files load as before. Unit tests
-//	    are in tests/cfgexpander_test.
+//	18.) Added version 2 control panel cfg files. A file whose first command is
+//	    CfgVersion,2 can use ${NAME} and math in any field, If/ElseIf/Else, For
+//	    and ForEach loops, lists of names or values, nested Subroutine calls and
+//	    Include. It is checked before it is loaded, and errors are listed with
+//	    file and line number. Scripts read the defines with cfg("NAME"). "Save
+//	    this Control Panel" is not offered for these files. Files without
+//	    CfgVersion load as before. New files: cfgexpander.*, cfgchecker.*,
+//	    cfgmessages.*, unit tests in tests/cfgexpander_test and
+//	    tests/cfgchecker_test.
