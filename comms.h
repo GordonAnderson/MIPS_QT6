@@ -120,6 +120,7 @@ public:
     QString getAsyncMessage(void);
     void    ARBupload(QString Faddress, QString FileName);
     bool    isConnected(void);
+    bool    isBusy(void) const { return serialBusy; }   //!< True while a reply is awaited.
     void    readAvailableData2RingBuffer(void);
     QString getline(void);
     int     CalculateCRC(QByteArray fdata);

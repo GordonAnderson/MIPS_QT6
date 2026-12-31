@@ -19,8 +19,10 @@
 // -----------------------------------------------------------------------------
 // Shutdown
 //
-// Displays a single push button that toggles between "System shutdown" and
-// "System enable". Emits ShutdownSystem() or EnableSystem() accordingly.
+// Displays a single push button, "System shutdown" or "System enable". Emits
+// ShutdownSystem() or EnableSystem() when pressed. The control panel calls
+// SetState() as it acts on the request, so the button shows what has been done
+// and not what was asked for.
 // The button can be dragged to a new position on the control panel background.
 // -----------------------------------------------------------------------------
 class Shutdown : public QWidget
@@ -30,14 +32,17 @@ signals:
     void ShutdownSystem(void);
     void EnableSystem(void);
 public:
+    enum State {Running, ShuttingDown, IsShutdown, Enabling};
+
     Shutdown(QWidget *parent, QString name, int x, int y);
     void Show(void);
-    void SetState(bool shutDown);
+    void SetState(State newState);
 
     QWidget     *p;
     QString      Title;
     int          X, Y;
-    QPushButton *pbShutdown;
+    QPushButton *pbShutdown = nullptr;
+    State        state = Running;
 
 private slots:
     void pbPressed(void);

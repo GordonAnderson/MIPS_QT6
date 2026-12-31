@@ -662,3 +662,10 @@
 //	23.) Updated the general help (Appendix C) and script help for the current
 //	    control panel commands and version 2 cfg files. Added MIPS_Demo_v2.cfg, the
 //	    MIPS_Demo panel as a version 2 file, in examples/MIPS_Demo.
+//	24.) Fixed: the System shutdown button did nothing while updates were halted
+//	    or during a QSCAN, although it read "System enable". A shutdown is now
+//	    done right away, not as part of the update cycle, and aborts a QSCAN.
+//	    Enable followed by shutdown, before either was done, left the system on;
+//	    the last request now wins. The button changes when the commands have been
+//	    sent. The message names any system that is not connected. The SHUTDOWN
+//	    and RESTORE commands could crash a panel with no shutdown button.

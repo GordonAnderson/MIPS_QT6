@@ -1292,6 +1292,7 @@ ControlPanel::~ControlPanel()
     stopTimer.start();
     while(!stopScripts() && (stopTimer.elapsed() < 2000))
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 10);
+    if(ShutdownFlag) applyShutdown();
     // Press the "On exit" button to run the exit script, and let it finish while the panel
     // is still complete. Give up after 30 seconds, not counting time spent in its popups.
     Command("On exit");
@@ -1304,6 +1305,8 @@ ControlPanel::~ControlPanel()
         QThread::msleep(1);
         waited += qMin(pass.elapsed(), (qint64)1000);
     }
+    // A shutdown asked for just before the panel closed, or by the exit script
+    if(ShutdownFlag) applyShutdown();
     //
     if(SerialWatchDog > 0)
     {
@@ -2212,6 +2215,12 @@ void ControlPanel::UpdateStateMachine(void)
     int i,j,k;
 
     if(closing) return;     // the panel is about to be deleted
+    if(topPanel()->powerPending())
+    {
+        // Wait for the shutdown or enable. A cycle that has started carries on after it.
+        if(updateState != 0) updateTimer->start();
+        return;
+    }
     // Make sure the UpdateSemaphore is avaliable, if not exit
 
     switch (updateState)
@@ -2255,53 +2264,6 @@ void ControlPanel::UpdateStateMachine(void)
         if(UpdateHoldOff > 0)
         {
             UpdateHoldOff--;
-            return;
-        }
-        if(ShutdownFlag)
-        {
-            ShutdownFlag = false;
-            SystemIsShutdown = true;
-            UpdateHoldOff = 1000;
-            // Make sure all MIPS systems are in local mode
-            for(i=0;i<Systems.count();i++)    Systems[i]->SendString("SMOD,LOC\n");
-            msDelay(100);
-            for(i=0;i<Systems.count();i++)    Systems[i]->rb.clear();
-            for(i=0;i<ESIchans.count();i++)   ESIchans[i]->Shutdown();
-            for(i=0;i<DCBenables.count();i++) DCBenables[i]->Shutdown();
-            for(i=0;i<RFchans.count();i++)    RFchans[i]->Shutdown();
-            for(i=0;i<RFCchans.count();i++)   RFCchans[i]->Shutdown();
-            for(i=0;i<Ccontrols.count();i++)
-            {
-                Ccontrols[i]->Shutdown();
-                if(Ccontrols[i]->Title.contains("ENABLE",Qt::CaseInsensitive))
-                {
-                    if(Ccontrols[i]->p->objectName() != "") Ccontrols[i]->SetValues(Ccontrols[i]->p->objectName() + "." + Ccontrols[i]->Title + ",FALSE");
-                    else Ccontrols[i]->SetValues(Ccontrols[i]->Title + ",FALSE");
-                }
-            }
-            for(i=0;i<rfa.count();i++)        rfa[i]->Shutdown();
-            for(i=0;i<ARBchans.count();i++)   ARBchans[i]->Shutdown();
-            if(statusBar != nullptr) statusBar->showMessage("System shutdown, " + QDateTime().currentDateTime().toString());
-            if(properties != nullptr) properties->Log("System Shutdown");
-            UpdateHoldOff = 1;
-            return;
-        }
-        if(RestoreFlag)
-        {
-            RestoreFlag = false;
-            SystemIsShutdown = false;
-            UpdateHoldOff = 1000;
-            for(i=0;i<ESIchans.count();i++)   ESIchans[i]->Restore();
-            msDelay(100);
-            for(i=0;i<DCBenables.count();i++) {DCBenables[i]->Restore(); msDelay(250);}
-            for(i=0;i<RFchans.count();i++)    {RFchans[i]->Restore(); msDelay(250);}
-            for(i=0;i<RFCchans.count();i++)   {RFCchans[i]->Restore(); msDelay(250);}
-            for(i=0;i<Ccontrols.count();i++)  Ccontrols[i]->Restore();
-            for(i=0;i<rfa.count();i++)        rfa[i]->Restore();
-            for(i=0;i<ARBchans.count();i++)   ARBchans[i]->Restore();
-            if(statusBar != nullptr) statusBar->showMessage("System enabled, " + QDateTime().currentDateTime().toString());
-            if(properties != nullptr) properties->Log("System Restored");
-            UpdateHoldOff = 1;
             return;
         }
         // Look for any broken connections and warn the user.
@@ -2895,19 +2857,205 @@ void ControlPanel::slotDataFileDefined(QString filepath)
 }
 
 /*! \brief ControlPanel::pbSD
- * Slot: sets ShutdownFlag to trigger a system shutdown on the next update.
+ * Slot: the shutdown button was pressed.
  */
 void ControlPanel::pbSD(void)
 {
-    ShutdownFlag = true;
+    requestPower(false);
 }
 
 /*! \brief ControlPanel::pbSE
- * Slot: sets RestoreFlag to trigger a system enable on the next update.
+ * Slot: the shutdown button was pressed to enable the system.
  */
 void ControlPanel::pbSE(void)
 {
-    RestoreFlag = true;
+    requestPower(true);
+}
+
+// =============================================================================
+// System shutdown and enable
+//
+// A request, from the button, a script or the TCP server, is carried out by
+// processPower() as soon as the MIPS systems can take commands. It does not go
+// through the update cycle, which stops while updates are halted. The last
+// request wins: a shutdown cancels an enable that has not been done yet.
+// =============================================================================
+
+/*! \brief ControlPanel::scriptCaller
+ * The script engine whose mips. call is being answered, or nullptr. A command to a
+ * child panel arrives through the panels above it.
+ */
+QObject *ControlPanel::scriptCaller(void)
+{
+    for(ControlPanel *cp = this; cp != nullptr; cp = cp->parentCP)
+        if(JSengine *engine = qobject_cast<JSengine *>(cp->sender())) return engine;
+    return nullptr;
+}
+
+/*! \brief ControlPanel::requestPower
+ * Asks for the system to be shut down (enable false) or enabled again.
+ */
+void ControlPanel::requestPower(bool enable)
+{
+    QObject *caller = scriptCaller();
+
+    if(enable)
+    {
+        // Only the script that asked for the shutdown can ask for an enable to follow it
+        if(ShutdownFlag && ((caller == nullptr) || (caller != powerCaller))) return;
+        RestoreFlag = true;
+        if((SD != nullptr) && !ShutdownFlag) SD->SetState(Shutdown::Enabling);
+    }
+    else
+    {
+        ShutdownFlag = true;
+        RestoreFlag  = false;
+        powerCaller  = caller;
+        if(SD != nullptr) SD->SetState(Shutdown::ShuttingDown);
+    }
+    schedulePower(0);
+}
+
+/*! \brief ControlPanel::schedulePower
+ * Calls processPower() in ms milliseconds.
+ */
+void ControlPanel::schedulePower(int ms)
+{
+    if(powerScheduled) return;
+    powerScheduled = true;
+    QTimer::singleShot(ms, this, [this]() { powerScheduled = false; processPower(); });
+}
+
+/*! \brief ControlPanel::powerPending
+ * Returns true if this panel or a child panel is about to be shut down or enabled.
+ */
+bool ControlPanel::powerPending(void)
+{
+    if(ShutdownFlag || RestoreFlag) return true;
+    foreach(Cpanel *child, Cpanels) if(child->cp->powerPending()) return true;
+    return false;
+}
+
+/*! \brief ControlPanel::topPanel
+ * The main panel, for a child panel, or this panel.
+ */
+ControlPanel *ControlPanel::topPanel(void)
+{
+    ControlPanel *cp = this;
+    while(cp->parentCP != nullptr) cp = cp->parentCP;
+    return cp;
+}
+
+/*! \brief ControlPanel::quadCapturing
+ * Returns true if a QSCAN is being captured on this panel or a child panel, and
+ * aborts it if abort is set.
+ */
+bool ControlPanel::quadCapturing(bool abort)
+{
+    bool capturing = QUADcapturing;
+
+    if(QUADcapturing && abort) QuadScanAbort();
+    foreach(Cpanel *child, Cpanels) if(child->cp->quadCapturing(abort)) capturing = true;
+    return capturing;
+}
+
+/*! \brief ControlPanel::timingDownloading
+ * Returns true while a timing table is being sent from this panel or a child panel.
+ */
+bool ControlPanel::timingDownloading(void)
+{
+    foreach(TimingControl *tc, TC)  if(tc->Downloading) return true;
+    foreach(Cpanel *child, Cpanels) if(child->cp->timingDownloading()) return true;
+    return false;
+}
+
+/*! \brief ControlPanel::processPower
+ * Carries out the requested shutdown or enable. Tries again shortly if a MIPS system
+ * is in the middle of something that would lose the commands: a QSCAN, which a
+ * shutdown aborts, a timing table or a file.
+ */
+void ControlPanel::processPower(void)
+{
+    if(!ShutdownFlag && !RestoreFlag) return;
+
+    ControlPanel *top   = topPanel();
+    bool          first = !powerWaiting;
+    if(first) { powerWaiting = true; powerWait.start(); }
+
+    bool wait = top->quadCapturing(false);
+    if(wait && ShutdownFlag && (first || (powerWait.elapsed() > 1000)))
+    {
+        top->quadCapturing(true);
+        powerWait.start();
+    }
+    if(top->timingDownloading()) wait = true;
+    foreach(Comms *comms, Systems) if(comms->isBusy()) wait = true;
+    if(wait) { schedulePower(20); return; }
+    powerWaiting = false;
+
+    if(ShutdownFlag) applyShutdown();
+    if(RestoreFlag)  applyRestore();
+}
+
+/*! \brief ControlPanel::applyShutdown
+ * Turns off the outputs of the MIPS systems and remembers their settings.
+ */
+void ControlPanel::applyShutdown(void)
+{
+    int         i;
+    QStringList missing;
+
+    ShutdownFlag     = false;
+    SystemIsShutdown = true;
+    // Make sure all MIPS systems are in local mode
+    for(i=0;i<Systems.count();i++)    Systems[i]->SendString("SMOD,LOC\n");
+    msDelay(100);
+    for(i=0;i<Systems.count();i++)    Systems[i]->rb.clear();
+    for(i=0;i<ESIchans.count();i++)   ESIchans[i]->Shutdown();
+    for(i=0;i<DCBenables.count();i++) DCBenables[i]->Shutdown();
+    for(i=0;i<RFchans.count();i++)    RFchans[i]->Shutdown();
+    for(i=0;i<RFCchans.count();i++)   RFCchans[i]->Shutdown();
+    for(i=0;i<Ccontrols.count();i++)
+    {
+        Ccontrols[i]->Shutdown();
+        if(Ccontrols[i]->Title.contains("ENABLE",Qt::CaseInsensitive))
+        {
+            if(Ccontrols[i]->p->objectName() != "") Ccontrols[i]->SetValues(Ccontrols[i]->p->objectName() + "." + Ccontrols[i]->Title + ",FALSE");
+            else Ccontrols[i]->SetValues(Ccontrols[i]->Title + ",FALSE");
+        }
+    }
+    for(i=0;i<rfa.count();i++)        rfa[i]->Shutdown();
+    for(i=0;i<ARBchans.count();i++)   ARBchans[i]->Shutdown();
+    if(SD != nullptr) SD->SetState(Shutdown::IsShutdown);
+    foreach(Comms *comms, Systems) if(!comms->isConnected()) missing.append(comms->MIPSname);
+    QString message = "System shutdown, " + QDateTime().currentDateTime().toString();
+    if(!missing.isEmpty()) message += ". NOT shut down, no connection: " + missing.join(", ");
+    if(statusBar != nullptr) statusBar->showMessage(message);
+    if(properties != nullptr) properties->Log(missing.isEmpty() ? QString("System Shutdown") : message);
+    UpdateHoldOff = 1;
+}
+
+/*! \brief ControlPanel::applyRestore
+ * Puts the outputs back as they were before the shutdown.
+ */
+void ControlPanel::applyRestore(void)
+{
+    int i;
+
+    RestoreFlag      = false;
+    SystemIsShutdown = false;
+    for(i=0;i<ESIchans.count();i++)   ESIchans[i]->Restore();
+    msDelay(100);
+    for(i=0;i<DCBenables.count();i++) {DCBenables[i]->Restore(); msDelay(250);}
+    for(i=0;i<RFchans.count();i++)    {RFchans[i]->Restore(); msDelay(250);}
+    for(i=0;i<RFCchans.count();i++)   {RFCchans[i]->Restore(); msDelay(250);}
+    for(i=0;i<Ccontrols.count();i++)  Ccontrols[i]->Restore();
+    for(i=0;i<rfa.count();i++)        rfa[i]->Restore();
+    for(i=0;i<ARBchans.count();i++)   ARBchans[i]->Restore();
+    if(SD != nullptr) SD->SetState(Shutdown::Running);
+    if(statusBar != nullptr) statusBar->showMessage("System enabled, " + QDateTime().currentDateTime().toString());
+    if(properties != nullptr) properties->Log("System Restored");
+    UpdateHoldOff = 1;
 }
 
 /*! \brief Save the settings to a file.
@@ -2990,7 +3138,7 @@ void ControlPanel::pbARBcompressor(void)
  */
 void ControlPanel::scriptShutdown(void)
 {
-    ShutdownFlag = true;
+    requestPower(false);
 }
 
 /*! \brief ControlPanel::DCBgroupDisable
@@ -3233,19 +3381,19 @@ QString ControlPanel::SendMess(QString MIPSname, QString message)
 }
 
 /*! \brief ControlPanel::SystemEnable
- * Sets RestoreFlag to re-enable the system.
+ * Asks for the system to be enabled again.
  */
 void ControlPanel::SystemEnable(void)
 {
-    RestoreFlag = true;
+    requestPower(true);
 }
 
 /*! \brief ControlPanel::SystemShutdown
- * Sets ShutdownFlag to shut down the system.
+ * Asks for the system to be shut down.
  */
 void ControlPanel::SystemShutdown(void)
 {
-    ShutdownFlag = true;
+    requestPower(false);
 }
 
 /*! \brief ControlPanel::isShutDown
@@ -3683,14 +3831,12 @@ QString ControlPanel::Command(QString cmd)
    // Load,Save,Shutdown,Restore
    if(cmd.toUpper() == "SHUTDOWN")
    {
-       ShutdownFlag = true;
-       if(SD != nullptr) SD->SetState(true);
+       requestPower(false);
        return res;
    }
    if(cmd.toUpper() == "RESTORE")
    {
-       RestoreFlag  = true;
-       if(SD != nullptr) SD->SetState(false);
+       requestPower(true);
        return res;
    }
    if(cmd.startsWith("LOAD",Qt::CaseInsensitive))

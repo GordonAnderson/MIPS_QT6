@@ -70,6 +70,8 @@
 #include <QTabWidget>
 #include <QSemaphore>
 #include <QSlider>
+#include <QElapsedTimer>
+#include <QPointer>
 
 extern QString Version;
 extern QString MakePathUnique(QString path);  // Source is located in TimingGenerator.cpp
@@ -130,6 +132,18 @@ public:
     Q_INVOKABLE bool SystemIsShutdown;  //!< Accessible from QJSEngine scripts.
 
 private:
+    // System shutdown and enable
+    void          requestPower(bool enable);
+    void          schedulePower(int ms);
+    void          processPower(void);
+    void          applyShutdown(void);
+    void          applyRestore(void);
+    bool          powerPending(void);
+    bool          quadCapturing(bool abort);
+    bool          timingDownloading(void);
+    QObject      *scriptCaller(void);
+    ControlPanel *topPanel(void);
+
     Comms   *FindCommPort(QString name, QList<Comms*> Systems);
     int     updateState = 0;
     int     updateIndex = 0;
@@ -211,12 +225,16 @@ private:
     bool                    isUpdating = false;
     bool                    closing = false;          //!< Set by stopScripts(), stops the update cycle.
     bool                    closeAbortSent = false;   //!< stopScripts() has aborted the QSCAN in progress.
-    bool                    ShutdownFlag;
-    bool                    RestoreFlag;
+    bool                    ShutdownFlag;             //!< A shutdown was asked for and is not done yet.
+    bool                    RestoreFlag;              //!< The same for enable. A shutdown request clears it.
+    bool                    powerScheduled = false;   //!< processPower() is about to be called.
+    bool                    powerWaiting = false;     //!< processPower() had to wait, powerWait is running.
+    QElapsedTimer           powerWait;
+    QPointer<QObject>       powerCaller;              //!< The script engine that asked for the shutdown, if any.
     bool                    StartMIPScomms;
     bool                    firstCall = true;
     QString                 CommentText = "";
-    Shutdown                *SD;
+    Shutdown                *SD = nullptr;
     SaveLoad                *SL;
     MIPScomms               *mc;
     DCBiasGroups            *DCBgroups;

@@ -46,26 +46,25 @@ bool Shutdown::eventFilter(QObject *obj, QEvent *event)
     return QObject::eventFilter(obj, event);
 }
 
-// SetState — updates the button label to reflect whether the system is
-// currently shut down (true) or running (false).
-void Shutdown::SetState(bool shutDown)
+// SetState — shows the state of the system on the button.
+void Shutdown::SetState(State newState)
 {
-    if(shutDown) pbShutdown->setText("System enable");
-    else         pbShutdown->setText("System shutdown");
+    state = newState;
+    if(pbShutdown == nullptr) return;
+    switch(state)
+    {
+    case Running:      pbShutdown->setText("System shutdown");  break;
+    case ShuttingDown: pbShutdown->setText("Shutting down..."); break;
+    case IsShutdown:   pbShutdown->setText("System enable");    break;
+    case Enabling:     pbShutdown->setText("Enabling...");      break;
+    }
 }
 
-// pbPressed — toggles the button label and emits the appropriate signal
-// when the user presses the shutdown/enable button.
+// pbPressed — asks for the other state. While enabling, a press asks for a
+// shutdown. While shutting down a press does nothing, so a second press by
+// mistake can't turn the system back on.
 void Shutdown::pbPressed(void)
 {
-    if(pbShutdown->text() == "System shutdown")
-    {
-        pbShutdown->setText("System enable");
-        emit ShutdownSystem();
-    }
-    else
-    {
-        pbShutdown->setText("System shutdown");
-        emit EnableSystem();
-    }
+    if((state == Running) || (state == Enabling)) emit ShutdownSystem();
+    else if(state == IsShutdown) emit EnableSystem();
 }
