@@ -1212,6 +1212,8 @@ void ControlPanel::onNewDeviceFound(const GAACEDeviceInfo &info)
                     m_discovery->discoveredSystems.removeOne(comms);
                 }
                 delete wasConnected;
+                unconfirmed.remove(comms);
+                suppliesOff.removeOne(comms);
                 comms->deleteLater();
             });
 
@@ -1530,10 +1532,11 @@ void ControlPanel::showSilentSystems(void)
     }
     if(!lost.isEmpty())   messages.append("CONNECTION LOST: " + lost.join(", "));
     if(!silent.isEmpty()) messages.append("NOT ANSWERING: " + silent.join(", "));
+    if(!unconfirmed.isEmpty()) messages.append("Shutdown NOT CONFIRMED, it is sent again when the system is back");
     QString now = messages.join(". ");
     if(!now.isEmpty() && ((now != silentSystems) || statusBar->currentMessage().isEmpty()))
         statusBar->showMessage(now + ". Values shown for it are old, trying again every 2 seconds");
-    if(now.isEmpty() && !silentSystems.isEmpty()) statusBar->showMessage("All MIPS systems are answering again", 5000);
+    if(now.isEmpty() && !silentSystems.isEmpty() && !SystemIsShutdown) statusBar->showMessage("All MIPS systems are answering again", 5000);
     silentSystems = now;
 }
 
@@ -3089,6 +3092,8 @@ void ControlPanel::applyShutdown(void)
     QStringList           missing;
     QHash<Comms *, bool>  supplyOn;
     QList<Comms *>        bias;
+    QSet<Comms *>         silent;
+    QHash<Comms *, QStringList *> sent;
 
     ShutdownFlag = false;
     // Make sure all MIPS systems are in local mode
@@ -3098,8 +3103,10 @@ void ControlPanel::applyShutdown(void)
     // A connection can look open when the system no longer answers. Its commands are
     // still sent, and Comms does not wait long for the replies.
     foreach(Comms *comms, Systems)
-        if(!comms->isConnected() || comms->SendMess("GNAME\n").isEmpty())
-            if(!missing.contains(comms->MIPSname)) missing.append(comms->MIPSname);
+    {
+        if(!comms->isConnected() || comms->SendMess("GNAME\n").isEmpty()) silent.insert(comms);
+        if(!sent.contains(comms)) sent.insert(comms, comms->commandLog = new QStringList);
+    }
     shutdownOutputs(supplyOn);
     // Systems with DC bias channels but no control for the supply on these panels
     biasSystems(bias);
@@ -3108,10 +3115,47 @@ void ControlPanel::applyShutdown(void)
         if(readSupply(comms, supplyOn) && !suppliesOff.contains(comms)) suppliesOff.append(comms);
         comms->SendCommand("SDCPWR,OFF\n");
     }
+    // Keep the commands for a system that did not answer, or stopped answering on the way
+    for(auto i = sent.begin(); i != sent.end(); ++i)
+    {
+        Comms *comms = i.key();
+        comms->commandLog = nullptr;
+        if(silent.contains(comms) || !comms->isConnected() || !comms->isAnswering())
+        {
+            unconfirmed[comms] += *i.value();
+            if(!missing.contains(comms->MIPSname)) missing.append(comms->MIPSname);
+        }
+        delete i.value();
+    }
+    if(!unconfirmed.isEmpty()) QTimer::singleShot(500, this, &ControlPanel::resendShutdown);
     QString message = "System shutdown, " + QDateTime().currentDateTime().toString();
     if(!missing.isEmpty()) message += ". NOT CONFIRMED, no reply from: " + missing.join(", ");
     if(statusBar != nullptr) statusBar->showMessage(message);
     if(properties != nullptr) properties->Log(missing.isEmpty() ? QString("System Shutdown") : message);
+}
+
+/*! \brief ControlPanel::resendShutdown
+ * Shuts down the systems that did not answer when the panel was shut down, as soon as
+ * they are back. Tries every half second until all have confirmed it, or the panel is
+ * enabled again. Not part of the update cycle, that can be halted.
+ */
+void ControlPanel::resendShutdown(void)
+{
+    if(unconfirmed.isEmpty() || !SystemIsShutdown || RestoreFlag) return;
+    ControlPanel *top = topPanel();
+    if(!top->quadCapturing(false) && !top->timingDownloading()) foreach(Comms *comms, unconfirmed.keys())
+    {
+        // Comms does not wait for a system that is not answering, it checks it every 2 seconds
+        if(comms->isBusy() || !comms->isConnected() || comms->SendMess("GNAME\n").isEmpty()) continue;
+        comms->SendCommand("SMOD,LOC\n");
+        foreach(QString command, unconfirmed.value(comms)) comms->SendCommand(command);
+        if(!comms->isConnected() || !comms->isAnswering()) continue;    // gone again
+        unconfirmed.remove(comms);
+        QString message = comms->MIPSname + " is back and has been shut down, " + QDateTime().currentDateTime().toString();
+        if(statusBar != nullptr) statusBar->showMessage(message);
+        if(properties != nullptr) properties->Log(message);
+    }
+    if(!unconfirmed.isEmpty()) QTimer::singleShot(500, this, &ControlPanel::resendShutdown);
 }
 
 /*! \brief ControlPanel::shutdownOutputs
@@ -3174,6 +3218,7 @@ void ControlPanel::biasSystems(QList<Comms *> &systems)
 void ControlPanel::applyRestore(void)
 {
     RestoreFlag = false;
+    unconfirmed.clear();
     restoreOutputs();
     foreach(Comms *comms, suppliesOff) comms->SendCommand("SDCPWR,ON\n");
     suppliesOff.clear();

@@ -910,6 +910,7 @@ bool Comms::SendCommand(QString message)
     bool    hasacknak=false;
     bool    replied=false;
 
+    if(commandLog != nullptr) commandLog->append(message);
     if(serialBusy)
     {
         if(properties != nullptr) properties->Log("SendCommand is busy!");

@@ -694,3 +694,9 @@
 //	    USB, are now reestablished in the background, without stopping the other
 //	    systems on the panel. If "Automatically restore connections" is off the
 //	    panel asks, once, and again if it has not worked after 10 seconds.
+//	30.) A system that did not answer when the panel was shut down is now shut down
+//	    when it is back, if the panel is still shut down. The panel says so. Before,
+//	    its outputs could be on while the button read "System enable".
+//	31.) Fixed: systems connected from the TCP/IP list were not told the properties, so
+//	    they did not restore a lost connection by themselves while panel updates
+//	    were halted, and their messages were not logged.

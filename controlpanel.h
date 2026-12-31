@@ -141,6 +141,7 @@ private:
     void          processPower(void);
     void          applyShutdown(void);
     void          applyRestore(void);
+    void          resendShutdown(void);
     void          shutdownOutputs(QHash<Comms *, bool> &supplyOn);
     void          restoreOutputs(void);
     bool          readSupply(Comms *comms, QHash<Comms *, bool> &supplyOn);
@@ -237,6 +238,7 @@ private:
     bool                    ShutdownFlag;             //!< A shutdown was asked for and is not done yet.
     bool                    RestoreFlag;              //!< The same for enable. A shutdown request clears it.
     bool                    shutdownByParent = false; //!< Child panel: shut down from the panel that opened it.
+    QHash<Comms *, QStringList> unconfirmed;          //!< Shutdown commands of systems that did not answer.
     QList<Comms *>          suppliesOff;              //!< DC bias supplies turned off that no control here turns on again.
     QPointer<QMessageBox>   reconnectBox;             //!< The question to reconnect, while it is open.
     QString                 silentSystems;            //!< The message about systems that are lost or not answering.

@@ -122,6 +122,7 @@ public:
     QString getAsyncMessage(void);
     void    ARBupload(QString Faddress, QString FileName);
     bool    isConnected(void);
+    QStringList *commandLog = nullptr;  //!< If set, SendCommand() adds every command here, sent or not.
     bool    isAnswering(void) const { return answering; }   //!< False after a command and a check had no reply.
     bool    isBusy(void) const { return serialBusy; }   //!< True while a reply is awaited.
     void    readAvailableData2RingBuffer(void);
