@@ -138,6 +138,10 @@ private:
     void          processPower(void);
     void          applyShutdown(void);
     void          applyRestore(void);
+    void          shutdownOutputs(QHash<Comms *, bool> &supplyOn);
+    void          restoreOutputs(void);
+    bool          readSupply(Comms *comms, QHash<Comms *, bool> &supplyOn);
+    void          biasSystems(QList<Comms *> &systems);
     bool          powerPending(void);
     bool          quadCapturing(bool abort);
     bool          timingDownloading(void);
@@ -227,6 +231,8 @@ private:
     bool                    closeAbortSent = false;   //!< stopScripts() has aborted the QSCAN in progress.
     bool                    ShutdownFlag;             //!< A shutdown was asked for and is not done yet.
     bool                    RestoreFlag;              //!< The same for enable. A shutdown request clears it.
+    bool                    shutdownByParent = false; //!< Child panel: shut down from the panel that opened it.
+    QList<Comms *>          suppliesOff;              //!< DC bias supplies turned off that no control here turns on again.
     bool                    powerScheduled = false;   //!< processPower() is about to be called.
     bool                    powerWaiting = false;     //!< processPower() had to wait, powerWait is running.
     QElapsedTimer           powerWait;

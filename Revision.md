@@ -669,3 +669,12 @@
 //	    the last request now wins. The button changes when the commands have been
 //	    sent. The message names any system that is not connected. The SHUTDOWN
 //	    and RESTORE commands could crash a panel with no shutdown button.
+//	25.) System shutdown now covers child panels, open or not, and turns off the DC
+//	    bias supply of systems that have DC bias channels on the panel but no
+//	    enable control. Enable puts back only what was on: the RFAMP DC supply
+//	    was always turned on, and check boxes with "Enable" in their name stayed
+//	    off. Text fields with "Enable" in their name are no longer sent FALSE.
+//	    Settings saved during a shutdown have the values from before it.
+//	26.) Added the cfg command ShutdownValue,value. It follows a DACchannel or a
+//	    LineEdit Ccontrol, and is what a shutdown sets it to. Without it a
+//	    shutdown leaves DAC channels and Ccontrol settings as they are.

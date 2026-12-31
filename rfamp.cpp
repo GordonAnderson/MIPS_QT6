@@ -417,11 +417,19 @@ void RFamp::slotUpdate(void)
 // -----------------------------------------------------------------------------
 // Shutdown — disables RF and DC power, saving the current enable state for Restore.
 // -----------------------------------------------------------------------------
-void RFamp::Shutdown(void)
+void RFamp::Shutdown(bool supplyOn)
 {
     if(isShutdown) return;
     isShutdown        = true;
-    activeEnableState = ui->chkSRFAENA_ON_OFF->checkState();
+    activeSupplyState = supplyOn;
+    activeEnableState = ui->chkSRFAENA_ON_OFF->isChecked();
+    // Only the page that is showing is updated, so ask
+    if(comms != NULL)
+    {
+        QString res = comms->SendMess("GRFAENA," + QString::number(Channel) + "\n");
+        if(res == "ON")  activeEnableState = true;
+        if(res == "OFF") activeEnableState = false;
+    }
     ui->chkSRFAENA_ON_OFF->setChecked(false);
     emit ui->chkSRFAENA_ON_OFF->checkStateChanged(Qt::Unchecked);
     ui->chkSDCPWR_ON_OFF->setChecked(false);
@@ -437,6 +445,9 @@ void RFamp::Restore(void)
     isShutdown = false;
     ui->chkSRFAENA_ON_OFF->setChecked(activeEnableState);
     emit ui->chkSRFAENA_ON_OFF->checkStateChanged(activeEnableState ? Qt::Checked : Qt::Unchecked);
-    ui->chkSDCPWR_ON_OFF->setChecked(true);
-    emit ui->chkSDCPWR_ON_OFF->checkStateChanged(Qt::Checked);
+    if(activeSupplyState)
+    {
+        ui->chkSDCPWR_ON_OFF->setChecked(true);
+        emit ui->chkSDCPWR_ON_OFF->checkStateChanged(Qt::Checked);
+    }
 }

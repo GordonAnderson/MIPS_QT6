@@ -49,6 +49,7 @@ static const CfgCommand commandTable[] =
     {"RFCCHANNEL",          6, "cmiii",       nullptr},
     {"ADCCHANNEL",          6, "cmiiinn..n.", nullptr},
     {"DACCHANNEL",          6, "cmiiinn..",   nullptr},
+    {"SHUTDOWNVALUE",       2, "n",           nullptr},
     {"CPANEL",              5, "cpii",        nullptr},
     {"STEP",                2, "n",           nullptr},
     {"CCONTROL",           10, "cm.....ii.",  nullptr},
@@ -167,6 +168,7 @@ void CfgChecker::checkPanel(const QString &fileName, const QStringList &openPane
     QHash<QString, QStringList> tabs;           // tab name, its pages
     QList<Container>         containers;
     QString                  lastControlType;
+    bool                     canSetShutdown = false;    // the last DACchannel or Ccontrol
 
     foreach(const CfgLine &l, cfg->lines)
         if(!l.fields.isEmpty() && l.fields.count() == 2 && l.fields[0].toUpper() == "SCRIPT")
@@ -247,6 +249,10 @@ void CfgChecker::checkPanel(const QString &fileName, const QStringList &openPane
             lastControlType = f[3];
             if(!types.contains(f[3])) error(l.place, "\"" + f[3] + "\" is not a Ccontrol type, use " + types.join(", "));
         }
+        if(cmd == "CCONTROL" && good)        canSetShutdown = f[3] == "LineEdit" && !f[5].isEmpty();
+        else if(cmd == "DACCHANNEL" && good) canSetShutdown = true;
+        if(cmd == "SHUTDOWNVALUE" && !canSetShutdown)
+            error(l.place, f[0] + " has to follow a DACchannel, or a LineEdit Ccontrol with a set command");
         if(cmd == "COMBOBOXLIST" && lastControlType != "ComboBox") error(l.place, f[0] + " has to follow a ComboBox Ccontrol");
 
         // Containers

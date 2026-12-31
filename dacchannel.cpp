@@ -88,7 +88,7 @@ QString DACchannel::Report(void)
 
     res.clear();
     if (p->objectName() != "") res = p->objectName() + ".";
-    res += Title + "," + Vdac->text();
+    res += Title + "," + (isShutdown ? ActiveValue : Vdac->text());
     return res;
 }
 
@@ -105,10 +105,37 @@ bool DACchannel::SetValues(QString strVals)
     if (!strVals.startsWith(res)) return false;
     resList = strVals.split(",");
     if (resList.count() < 2) return false;
+    if (isShutdown)
+    {
+        ActiveValue = resList[1];
+        return true;
+    }
     Vdac->setText(resList[1]);
     Vdac->setModified(true);
     emit Vdac->editingFinished();
     return true;
+}
+
+// Shutdown — saves the value and sends the ShutdownValue of the cfg, if it has one.
+void DACchannel::Shutdown(void)
+{
+    if (ShutdownValue.isEmpty() || isShutdown) return;
+    Update();
+    isShutdown  = true;
+    ActiveValue = Vdac->text();
+    Vdac->setText(ShutdownValue);
+    Vdac->setModified(true);
+    emit Vdac->editingFinished();
+}
+
+// Restore — sends the value saved by Shutdown.
+void DACchannel::Restore(void)
+{
+    if (!isShutdown) return;
+    isShutdown = false;
+    Vdac->setText(ActiveValue);
+    Vdac->setModified(true);
+    emit Vdac->editingFinished();
 }
 
 // ProcessCommand — handles text commands of the form "title" (read) or

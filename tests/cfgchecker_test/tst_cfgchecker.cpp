@@ -49,7 +49,7 @@ private slots:
             "DCBchannel,CH1,QUAD,1,10,28\nGroupBox,,100,100,1,1\nDCBchannel,CH2,QUAD,2,10,58\nGroupBoxEnd\nGroupBoxEnd\n"
             "GroupBox,B,100,100,1,1,50,50\nDCBchannel,CH1,MIPS-2,1,10,28\nGroupBoxEnd\nTabSelectEnd\nTabSelect,Main,RF\n"
             "RFchannel,CH1,QUAD,1,1,1\nTabSelectEnd\nDCBchannel,CH1,QUAD,1,1,1\n"
-            "Ccontrol,Mode,QUAD,ComboBox,GRFMODE_1,SRFMODE_1,,,1,-1\nComboBoxList,MANUAL,AUTO\nCcontrol,X,UI,LineEdit,,x,,V,1,1,String\n"
+            "Ccontrol,Mode,QUAD,ComboBox,GRFMODE_1,SRFMODE_1,,,1,-1\nComboBoxList,MANUAL,AUTO\nDACchannel,DAC,QUAD,1,1,1\nShutdownValue,0\nCcontrol,YY,QUAD,LineEdit,GY,SY,,V,1,1\nShutdownValue,-2.5\nCcontrol,X,UI,LineEdit,,x,,V,1,1,String\n"
             "Ccontrol,Y,,CheckBox,,x,,,1,1\nADCchannel,ADC,QUAD,0,1,1,0.00244,-1e-3,V,%.1f\nDIOchannel,D,QUAD,A,1,1\nDIOchannel,E,QUAD,A,1,1,true\n"
             "ScriptButton,Go,S,1,1\nCallOnUpdate,TRUE\nScriptButton,Go 2,S,\"call(1,2)\",1,1\nScriptButton,Go 3,go.txt,1,1\nScriptObj,StartUp,S\n"
             "Script,S\nEndScript\nScript,10,20\nTIMING,T,QUAD,1,1\nAlwaysGenerate,YES\nAcquire,prog,Accumulations,TOFscans\n"
@@ -80,6 +80,9 @@ private slots:
             {"Ccontrol,A,UI,Checkbox,,x,,,1,1", "3: \"Checkbox\" is not a Ccontrol type, use LineEdit, CheckBox, Button, ComboBox"},
             {"ComboBoxList,a", "3: ComboBoxList has to follow a ComboBox Ccontrol"},
             {"Ccontrol,A,UI,ComboBox,,x,,,1,1\nCcontrol,B,UI,Button,,x,,,1,1\nComboBoxList,a", "5: ComboBoxList has to follow a ComboBox Ccontrol"},
+            {"ShutdownValue,0", "3: ShutdownValue has to follow a DACchannel, or a LineEdit Ccontrol with a set command"},
+            {"DACchannel,D,QUAD,1,1,1\nCcontrol,A,QUAD,LineEdit,,,GX,,1,1\nShutdownValue,0", "5: ShutdownValue has to follow a DACchannel, or a LineEdit Ccontrol with a set command"},
+            {"DACchannel,D,QUAD,1,1,1\nShutdownValue,off", "4: field 2 of ShutdownValue, \"off\", has to be a number"},
             {"EventControl,A,B,1,1", "3: EventControl needs a Timing command before it"},
             {"CallOnStart,TRUE", "3: CallOnStart needs a ScriptButton command before it"},
             {"size,1,1", "3: size is used more than once"},

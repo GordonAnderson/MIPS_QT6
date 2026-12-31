@@ -37,6 +37,8 @@ public:
     void Update(void);
     QString Report(void);
     bool SetValues(QString strVals);
+    void Shutdown(void);
+    void Restore(void);
     QString ProcessCommand(QString cmd);
 
     QWidget *p;
@@ -48,6 +50,9 @@ public:
     float    b, m;
     QString  Units;
     QString  Format;
+    QString  ShutdownValue;         // from the cfg, blank: shutdown leaves it alone
+    QString  ActiveValue;           // value to go back to
+    bool     isShutdown = false;
     QFrame  *frmDAC;
 
 private:

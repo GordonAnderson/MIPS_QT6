@@ -79,6 +79,7 @@ public:
 private:
     int               fieldWidth(void);
     void              setFieldWidth(int w);
+    void              setCheckBox(bool on);
 
     QLineEdit        *Vsp      = nullptr;
     QLineEdit        *Vrb      = nullptr;

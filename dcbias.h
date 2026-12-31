@@ -150,7 +150,7 @@ public:
     QString Report(void);
     QString ProcessCommand(QString cmd);
     bool    SetValues(QString strVals);
-    void    Shutdown(void);
+    void    Shutdown(bool supplyOn);
     void    Restore(void);
 
     QWidget *p;

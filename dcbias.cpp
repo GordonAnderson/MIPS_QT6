@@ -884,11 +884,11 @@ void DCBenable::DCBenaChange(void)
 
 // Shutdown — saves enable state and disables the board.
 // Restore  — re-enables the board to its saved state.
-void DCBenable::Shutdown(void)
+void DCBenable::Shutdown(bool supplyOn)
 {
     if(isShutdown) return;
     isShutdown        = true;
-    activeEnableState = DCBena->checkState();
+    activeEnableState = supplyOn;
     DCBena->setChecked(false);
     emit DCBena->checkStateChanged(Qt::Unchecked);
 }

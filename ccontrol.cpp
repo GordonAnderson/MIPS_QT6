@@ -266,23 +266,31 @@ QString Ccontrol::Report(void)
     }
     if (Ctype == "CheckBox")
     {
+        bool checked = isShutdown ? (ActiveValue == "TRUE") : chkBox->isChecked();
         if (!ReadbackCmd.isEmpty())
         {
             QStringList resList = ReadbackCmd.split(",");
             if (resList.count() >= 3)
             {
-                if (chkBox->isChecked()) return res + "," + resList[resList.count() - 2];
+                if (checked) return res + "," + resList[resList.count() - 2];
                 else                     return res + "," + resList[resList.count() - 1];
             }
         }
-        if (chkBox->isChecked()) return res + "," + "TRUE";
+        if (checked) return res + "," + "TRUE";
         else                     return res + "," + "FALSE";
     }
     if (Ctype == "ComboBox")
     {
-        return res + "," + comboBox->currentText();
+        return res + "," + (isShutdown ? ActiveValue : comboBox->currentText());
     }
     return "";
+}
+
+// setCheckBox — sets the check box, or while shut down the state it will go back to.
+void Ccontrol::setCheckBox(bool on)
+{
+    if (isShutdown) ActiveValue = on ? "TRUE" : "FALSE";
+    else            chkBox->setChecked(on);
 }
 
 // SetValues — restores the control state from a save-file line. Returns true
@@ -325,13 +333,13 @@ bool Ccontrol::SetValues(QString strVals)
             {
                 // Mapped responses first; TRUE/FALSE is still accepted below so
                 // method files written by earlier versions load correctly.
-                if (resCmd[resCmd.count() - 2] == resList[1]) { chkBox->setChecked(true);  return true; }
-                if (resCmd[resCmd.count() - 1] == resList[1]) { chkBox->setChecked(false); return true; }
+                if (resCmd[resCmd.count() - 2] == resList[1]) { setCheckBox(true);  return true; }
+                if (resCmd[resCmd.count() - 1] == resList[1]) { setCheckBox(false); return true; }
             }
         }
         bool returnstate = true;
-        if      (resList[1] == "TRUE")  chkBox->setChecked(true);
-        else if (resList[1] == "FALSE") chkBox->setChecked(false);
+        if      (resList[1] == "TRUE")  setCheckBox(true);
+        else if (resList[1] == "FALSE") setCheckBox(false);
         else returnstate = false;
         return returnstate;
     }
@@ -343,6 +351,11 @@ bool Ccontrol::SetValues(QString strVals)
         if (resList[0] != res) return false;
         int i = comboBox->findText(resList[1].trimmed());
         if (i < 0) return false;
+        if (isShutdown)
+        {
+            ActiveValue = resList[1].trimmed();
+            return true;
+        }
         comboBox->setCurrentIndex(i);
         comboBoxChanged(i);
         return true;
@@ -350,35 +363,62 @@ bool Ccontrol::SetValues(QString strVals)
     return false;
 }
 
-// Shutdown — for LineEdit controls: saves the current value, writes the
-// configured ShutdownValue to the hardware, and sets isShutdown.
+// Shutdown — for a LineEdit with a ShutdownValue in the cfg, saves the value and
+// sends the ShutdownValue. A CheckBox, or a ComboBox with the choice FALSE, that has
+// "enable" in its name is turned off. Everything else is left alone.
 void Ccontrol::Shutdown(void)
 {
-    if (Ctype == "LineEdit")
+    if (isShutdown) return;
+    bool enable = Title.contains("ENABLE", Qt::CaseInsensitive);
+
+    if ((Ctype == "LineEdit") && !ShutdownValue.isEmpty() && !SetCmd.isEmpty())
     {
-        if (ShutdownValue.isEmpty()) return;
-        if (isShutdown) return;
+        firstUpdate = true;     // read it even if it is on a page that is not showing
+        Update();
         isShutdown  = true;
         ActiveValue = Vsp->text();
         Vsp->setText(ShutdownValue);
         Vsp->setModified(true);
         emit Vsp->editingFinished();
-        firstUpdate = true;
     }
+    else if ((Ctype == "CheckBox") && enable)
+    {
+        firstUpdate = true;
+        Update();
+        isShutdown  = true;
+        ActiveValue = chkBox->isChecked() ? "TRUE" : "FALSE";
+        chkBox->setChecked(false);
+    }
+    else if ((Ctype == "ComboBox") && enable && (comboBox->findText("FALSE") >= 0))
+    {
+        firstUpdate = true;
+        Update();
+        isShutdown  = true;
+        ActiveValue = comboBox->currentText();
+        comboBox->setCurrentText("FALSE");
+        comboBoxChanged(comboBox->currentIndex());
+    }
+    firstUpdate = true;
 }
 
-// Restore — for LineEdit controls: re-applies the value saved by Shutdown().
+// Restore — puts back the value saved by Shutdown.
 void Ccontrol::Restore(void)
 {
+    if (!isShutdown) return;
+    isShutdown = false;
     if (Ctype == "LineEdit")
     {
-        if (!isShutdown) return;
-        isShutdown = false;
         Vsp->setText(ActiveValue);
         Vsp->setModified(true);
         emit Vsp->editingFinished();
-        firstUpdate = true;
     }
+    else if (Ctype == "CheckBox") chkBox->setChecked(ActiveValue == "TRUE");
+    else if (Ctype == "ComboBox")
+    {
+        comboBox->setCurrentText(ActiveValue);
+        comboBoxChanged(comboBox->currentIndex());
+    }
+    firstUpdate = true;
 }
 
 // SetList — populates the combo box with a comma-separated list of options.

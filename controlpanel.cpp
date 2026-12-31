@@ -144,6 +144,7 @@ void ControlPanel::loadConfig(QString fileName)
     int nextLine = 0;
     QList<Define *> savedDefines;
     float StepSize = 1.0;
+    QString *shutdownValue = nullptr;       // of the last DACchannel or Ccontrol
     // A version 2 file is expanded to plain commands first, and those are read below
     // in place of the file. A version 1 file is read as it is.
     QByteArray expanded;
@@ -487,10 +488,13 @@ void ControlPanel::loadConfig(QString fileName)
                 if(resList.length()>=9)  DACchans.last()->Units = resList[8];
                 if(resList.length()>=10) DACchans.last()->Format = resList[9];
                 DACchans.last()->Show();
+                shutdownValue = &DACchans.last()->ShutdownValue;
                 cpObjects.append(stream.pos());
                 cpObjects.append("DACchannel");
                 cpObjects.append(QVariant::fromValue(DACchans.last()));
             }
+            // ShutdownValue,value: for the DACchannel or Ccontrol above it, what a shutdown sets
+            if((resList[0].toUpper() == "SHUTDOWNVALUE") && (resList.length()==2) && (shutdownValue != nullptr)) *shutdownValue = resList[1].trimmed();
             if((resList[0].toUpper() == "CPANEL") && (resList.length()==5))
             {
                 Cpanels.append(new Cpanel(Containers.last(),resList[1],findFile(resList[2],QFileInfo(ControlPanelFile).canonicalPath()),resList[3].toInt(),resList[4].toInt(),Systems,properties,this));
@@ -507,6 +511,7 @@ void ControlPanel::loadConfig(QString fileName)
             {
                 Ccontrols.append(new Ccontrol(Containers.last(),resList[1],resList[2],resList[3],resList[4],resList[5],resList[6],resList[7],resList[8].toInt(),resList[9].toInt()));
                 if(resList.length()>=11) Ccontrols.last()->Dtype = resList[10];
+                shutdownValue = &Ccontrols.last()->ShutdownValue;
                 Ccontrols.last()->comms = FindCommPort(resList[2],Systems);
                 Ccontrols.last()->Step = StepSize;
                 Ccontrols.last()->skipCount = skipCount;
@@ -2901,6 +2906,11 @@ void ControlPanel::requestPower(bool enable)
 
     if(enable)
     {
+        if(shutdownByParent)
+        {
+            if(statusBar != nullptr) statusBar->showMessage("This panel was shut down from the main panel, enable the system there");
+            return;
+        }
         // Only the script that asked for the shutdown can ask for an enable to follow it
         if(ShutdownFlag && ((caller == nullptr) || (caller != powerCaller))) return;
         RestoreFlag = true;
@@ -3002,37 +3012,82 @@ void ControlPanel::processPower(void)
  */
 void ControlPanel::applyShutdown(void)
 {
-    int         i;
-    QStringList missing;
+    QStringList           missing;
+    QHash<Comms *, bool>  supplyOn;
+    QList<Comms *>        bias;
 
-    ShutdownFlag     = false;
-    SystemIsShutdown = true;
+    ShutdownFlag = false;
     // Make sure all MIPS systems are in local mode
-    for(i=0;i<Systems.count();i++)    Systems[i]->SendString("SMOD,LOC\n");
+    foreach(Comms *comms, Systems) comms->SendString("SMOD,LOC\n");
     msDelay(100);
-    for(i=0;i<Systems.count();i++)    Systems[i]->rb.clear();
-    for(i=0;i<ESIchans.count();i++)   ESIchans[i]->Shutdown();
-    for(i=0;i<DCBenables.count();i++) DCBenables[i]->Shutdown();
-    for(i=0;i<RFchans.count();i++)    RFchans[i]->Shutdown();
-    for(i=0;i<RFCchans.count();i++)   RFCchans[i]->Shutdown();
-    for(i=0;i<Ccontrols.count();i++)
+    foreach(Comms *comms, Systems) comms->rb.clear();
+    shutdownOutputs(supplyOn);
+    // Systems with DC bias channels but no control for the supply on these panels
+    biasSystems(bias);
+    foreach(Comms *comms, bias) if(!supplyOn.contains(comms))
     {
-        Ccontrols[i]->Shutdown();
-        if(Ccontrols[i]->Title.contains("ENABLE",Qt::CaseInsensitive))
-        {
-            if(Ccontrols[i]->p->objectName() != "") Ccontrols[i]->SetValues(Ccontrols[i]->p->objectName() + "." + Ccontrols[i]->Title + ",FALSE");
-            else Ccontrols[i]->SetValues(Ccontrols[i]->Title + ",FALSE");
-        }
+        if(readSupply(comms, supplyOn) && !suppliesOff.contains(comms)) suppliesOff.append(comms);
+        comms->SendCommand("SDCPWR,OFF\n");
     }
-    for(i=0;i<rfa.count();i++)        rfa[i]->Shutdown();
-    for(i=0;i<ARBchans.count();i++)   ARBchans[i]->Shutdown();
-    if(SD != nullptr) SD->SetState(Shutdown::IsShutdown);
     foreach(Comms *comms, Systems) if(!comms->isConnected()) missing.append(comms->MIPSname);
     QString message = "System shutdown, " + QDateTime().currentDateTime().toString();
     if(!missing.isEmpty()) message += ". NOT shut down, no connection: " + missing.join(", ");
     if(statusBar != nullptr) statusBar->showMessage(message);
     if(properties != nullptr) properties->Log(missing.isEmpty() ? QString("System Shutdown") : message);
+}
+
+/*! \brief ControlPanel::shutdownOutputs
+ * Shuts down the controls of this panel, then those of its child panels.
+ */
+void ControlPanel::shutdownOutputs(QHash<Comms *, bool> &supplyOn)
+{
+    SystemIsShutdown = true;
+    if((parentCP != nullptr) && !isVisible())
+    {
+        // Nothing reads the settings of a panel that is not open, so read them now
+        foreach(ESI *esi, ESIchans)         esi->Update();
+        foreach(RFchannel *rf, RFchans)     rf->Update();
+        foreach(RFCchannel *rf, RFCchans)   rf->Update();
+        foreach(ARBchannel *arb, ARBchans)  arb->Update();
+    }
+    foreach(ESI *esi, ESIchans)             esi->Shutdown();
+    foreach(DCBenable *enable, DCBenables)  enable->Shutdown(readSupply(enable->comms, supplyOn));
+    foreach(RFchannel *rf, RFchans)         rf->Shutdown();
+    foreach(RFCchannel *rf, RFCchans)       rf->Shutdown();
+    foreach(Ccontrol *control, Ccontrols)   control->Shutdown();
+    foreach(RFamp *amp, rfa)                amp->Shutdown(readSupply(amp->comms, supplyOn));
+    foreach(ARBchannel *arb, ARBchans)      arb->Shutdown();
+    foreach(DACchannel *dac, DACchans)      dac->Shutdown();
+    if(SD != nullptr) SD->SetState(Shutdown::IsShutdown);
     UpdateHoldOff = 1;
+    foreach(Cpanel *child, Cpanels) if(!child->cp->SystemIsShutdown)
+    {
+        child->cp->shutdownByParent = true;
+        child->cp->ShutdownFlag     = false;
+        child->cp->RestoreFlag      = false;
+        child->cp->shutdownOutputs(supplyOn);
+    }
+}
+
+/*! \brief ControlPanel::readSupply
+ * Returns true if the DC bias supply of this system was on before the shutdown. It is
+ * read once, the first time it is needed, before any control turns it off.
+ */
+bool ControlPanel::readSupply(Comms *comms, QHash<Comms *, bool> &supplyOn)
+{
+    if(comms == nullptr) return false;
+    if(!supplyOn.contains(comms)) supplyOn.insert(comms, comms->SendMess("GDCPWR\n").contains("ON"));
+    return supplyOn[comms];
+}
+
+/*! \brief ControlPanel::biasSystems
+ * Adds the systems with DC bias channels on this panel and its child panels.
+ */
+void ControlPanel::biasSystems(QList<Comms *> &systems)
+{
+    foreach(DCBchannel *bias, DCBchans)  if((bias->comms != nullptr)   && !systems.contains(bias->comms))   systems.append(bias->comms);
+    foreach(DCBoffset *offset, DCBoffsets) if((offset->comms != nullptr) && !systems.contains(offset->comms)) systems.append(offset->comms);
+    foreach(Cpanel *child, Cpanels) child->cp->biasSystems(systems);
 }
 
 /*! \brief ControlPanel::applyRestore
@@ -3040,21 +3095,34 @@ void ControlPanel::applyShutdown(void)
  */
 void ControlPanel::applyRestore(void)
 {
-    int i;
-
-    RestoreFlag      = false;
-    SystemIsShutdown = false;
-    for(i=0;i<ESIchans.count();i++)   ESIchans[i]->Restore();
-    msDelay(100);
-    for(i=0;i<DCBenables.count();i++) {DCBenables[i]->Restore(); msDelay(250);}
-    for(i=0;i<RFchans.count();i++)    {RFchans[i]->Restore(); msDelay(250);}
-    for(i=0;i<RFCchans.count();i++)   {RFCchans[i]->Restore(); msDelay(250);}
-    for(i=0;i<Ccontrols.count();i++)  Ccontrols[i]->Restore();
-    for(i=0;i<rfa.count();i++)        rfa[i]->Restore();
-    for(i=0;i<ARBchans.count();i++)   ARBchans[i]->Restore();
-    if(SD != nullptr) SD->SetState(Shutdown::Running);
+    RestoreFlag = false;
+    restoreOutputs();
+    foreach(Comms *comms, suppliesOff) comms->SendCommand("SDCPWR,ON\n");
+    suppliesOff.clear();
     if(statusBar != nullptr) statusBar->showMessage("System enabled, " + QDateTime().currentDateTime().toString());
     if(properties != nullptr) properties->Log("System Restored");
+}
+
+/*! \brief ControlPanel::restoreOutputs
+ * Restores the child panels, then the controls of this panel. A setting that is on both
+ * was saved here first, so this panel has the last word. A child panel that was already
+ * shut down with its own button stays shut down.
+ */
+void ControlPanel::restoreOutputs(void)
+{
+    foreach(Cpanel *child, Cpanels) if(child->cp->shutdownByParent) child->cp->restoreOutputs();
+    shutdownByParent = false;
+    SystemIsShutdown = false;
+    foreach(ESI *esi, ESIchans)             esi->Restore();
+    if(!ESIchans.isEmpty()) msDelay(100);
+    foreach(DCBenable *enable, DCBenables)  { enable->Restore(); msDelay(250); }
+    foreach(RFchannel *rf, RFchans)         { rf->Restore();     msDelay(250); }
+    foreach(RFCchannel *rf, RFCchans)       { rf->Restore();     msDelay(250); }
+    foreach(Ccontrol *control, Ccontrols)   control->Restore();
+    foreach(RFamp *amp, rfa)                amp->Restore();
+    foreach(ARBchannel *arb, ARBchans)      arb->Restore();
+    foreach(DACchannel *dac, DACchans)      dac->Restore();
+    if(SD != nullptr) SD->SetState(Shutdown::Running);
     UpdateHoldOff = 1;
 }
 

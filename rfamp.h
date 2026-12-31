@@ -47,7 +47,7 @@ public:
     QString ProcessCommand(QString cmd);
     QString Report(void);
     bool SetValues(QString strVals);
-    void Shutdown(void);
+    void Shutdown(bool supplyOn);
     void Restore(void);
 
     int     Channel;
@@ -56,6 +56,7 @@ public:
     QString MIPSnm;
     bool    isShutdown;
     bool    activeEnableState;
+    bool    activeSupplyState;
 
 private:
     Ui::RFamp *ui;
