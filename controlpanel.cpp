@@ -1463,20 +1463,77 @@ QString ControlPanel::applicationFolder(void)
     return QApplication::applicationFilePath().left(i);
 }
 
+/*! \brief ControlPanel::checkConnections
+ * Starts to reconnect systems that have lost their connection. That happens in the
+ * background, the other systems on the panel carry on. If AutoRestore is not enabled in
+ * properties the user is asked first, and again if it has not worked after 10 seconds.
+ */
+void ControlPanel::checkConnections(void)
+{
+    QStringList names;
+    bool        trying = false;
+    bool        automatic = (properties != nullptr) && properties->AutoRestore;
+
+    foreach(Comms *comms, Systems) if(!comms->isConnected())
+    {
+        if(!names.contains(comms->MIPSname)) names.append(comms->MIPSname);
+        if(comms->isReconnecting()) trying = true;
+    }
+    if(names.isEmpty())
+    {
+        if(!reconnectBox.isNull()) reconnectBox->deleteLater();     // it came back by itself
+        return;
+    }
+    if(!automatic && !trying)
+    {
+        // Not exec(), the systems that are connected keep updating behind the question
+        if(!reconnectBox.isNull()) return;
+        reconnectBox = new QMessageBox(this);
+        reconnectBox->setAttribute(Qt::WA_DeleteOnClose);
+        reconnectBox->setText("Connection(s) have been lost to " + names.join(", ") +
+                              ". Would you like to try and reestablish the connection(s) or exit this control panel.");
+        reconnectBox->setInformativeText("Select Yes to reestablish connection(s)?");
+        reconnectBox->setStandardButtons(QMessageBox::Yes | QMessageBox::No);
+        reconnectBox->setDefaultButton(QMessageBox::Yes);
+        connect(reconnectBox, &QMessageBox::finished, this, [this](int answer)
+        {
+            if(answer == QMessageBox::Yes) reconnectSystems(false);
+            else reject();
+        });
+        reconnectBox->open();
+        return;
+    }
+    reconnectSystems(automatic);
+}
+
+/*! \brief ControlPanel::reconnectSystems
+ * Starts to reconnect every system on the panel that has no connection.
+ */
+void ControlPanel::reconnectSystems(bool keepTrying)
+{
+    foreach(Comms *comms, Systems)
+        if(!comms->isConnected() && !comms->isReconnecting()) comms->startReconnect(keepTrying);
+}
+
 /*! \brief ControlPanel::showSilentSystems
- * Shows in the status bar which systems are not answering. The message comes back
+ * Shows in the status bar which systems are not connected or not answering. It comes back
  * when a shorter lived one has been cleared.
  */
 void ControlPanel::showSilentSystems(void)
 {
     if((statusBar == nullptr) || (parentCP != nullptr)) return;
-    QStringList names;
+    QStringList silent, lost, messages;
     foreach(Comms *comms, Systems)
-        if(comms->isConnected() && !comms->isAnswering() && !names.contains(comms->MIPSname)) names.append(comms->MIPSname);
-    QString now = names.join(", ");
+    {
+        if(!comms->isConnected()) { if(!lost.contains(comms->MIPSname)) lost.append(comms->MIPSname); }
+        else if(!comms->isAnswering() && !silent.contains(comms->MIPSname)) silent.append(comms->MIPSname);
+    }
+    if(!lost.isEmpty())   messages.append("CONNECTION LOST: " + lost.join(", "));
+    if(!silent.isEmpty()) messages.append("NOT ANSWERING: " + silent.join(", "));
+    QString now = messages.join(". ");
     if(!now.isEmpty() && ((now != silentSystems) || statusBar->currentMessage().isEmpty()))
-        statusBar->showMessage("NOT ANSWERING: " + now + ". Values shown for it are old, checking every 2 seconds");
-    if(now.isEmpty() && !silentSystems.isEmpty()) statusBar->showMessage(silentSystems + " answering again", 5000);
+        statusBar->showMessage(now + ". Values shown for it are old, trying again every 2 seconds");
+    if(now.isEmpty() && !silentSystems.isEmpty()) statusBar->showMessage("All MIPS systems are answering again", 5000);
     silentSystems = now;
 }
 
@@ -2231,8 +2288,6 @@ void ControlPanel::Update(void)
  */
 void ControlPanel::UpdateStateMachine(void)
 {
-    QMessageBox msgBox;
-    QString res;
     int i,j,k;
 
     if(closing) return;     // the panel is about to be deleted
@@ -2292,42 +2347,7 @@ void ControlPanel::UpdateStateMachine(void)
         // Also allow user to try and reconnect.
         isUpdating = true;
         showSilentSystems();
-        res.clear();
-        for(i=0;i<Systems.count();i++)
-        {
-            if(!Systems[i]->isConnected())
-            {
-                res += Systems[i]->MIPSname + ",";
-            }
-        }
-        if(!res.isEmpty())
-        {
-            int ret;
-            bool AutoR = false;
-            if(properties != nullptr) if(properties->AutoRestore) AutoR = true;
-            if(!AutoR)
-            {
-                QString msg = "Connection(s) have been lost to " + res;
-                msg += "would you like to try and reestablish the connection(s)";
-                msg += "or exit this control panel.";
-                msgBox.setText(msg);
-                msgBox.setInformativeText("Select Yes to reestablish connection(s)?");
-                msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
-                msgBox.setDefaultButton(QMessageBox::Yes);
-                ret = msgBox.exec();
-            }
-            else
-            {
-                if(statusBar != nullptr) statusBar->showMessage("Attempting to reestablish connection(s).",2000);
-                msDelay(2000);
-                ret = QMessageBox::Yes;
-            }
-            if(ret == QMessageBox::Yes)
-            {
-                for(i=0;i<Systems.count();i++) if(!Systems[i]->isConnected()) Systems[i]->reopenPort();
-            }
-            else reject();
-        }
+        if(parentCP == nullptr) checkConnections();
         break;
     case 1:
         for(i=0;i<ScripButtons.count();i++) ScripButtons[i]->Update();

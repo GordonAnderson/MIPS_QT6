@@ -100,7 +100,8 @@ public:
     void    writeData(const QByteArray &data);
     bool    openSerialPort();
     void    reopenSerialPort(void);
-    void    reopenPort(void);
+    void    startReconnect(bool keepTrying);
+    bool    isReconnecting(void) const { return reconnectTimer->isActive(); }
     void    closeSerialPort();
     void    releaseModemLines(void);
     void    waitforline(int timeout);
@@ -163,6 +164,10 @@ private:
     void    drainReplies(void);
     bool          answering = true;
     QElapsedTimer lastCheck;
+    bool    portOpen(void) const;
+    bool          keepReconnecting = true;
+    QElapsedTimer reconnectTime;        //!< Since startReconnect() was called.
+    QElapsedTimer connectTime;          //!< Since the last TCP connection attempt.
 
     void    msDelay(int ms);
     bool    serialBusy = false;

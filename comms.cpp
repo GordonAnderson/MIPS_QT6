@@ -741,7 +741,7 @@ bool Comms::SendString(QString message)
         return false;
     }
     serialBusy = true;
-    if (!serial->isOpen() && !client.isOpen())
+    if (!portOpen())
     {
         if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + " SS Disconnected!",2000);
         else sb->showMessage("SS Disconnected!",2000);
@@ -832,6 +832,15 @@ QString Comms::getAsyncMessage(void)
 // read from it, except for the check, every 2 seconds, until it replies.
 // =============================================================================
 
+/*! \brief Comms::portOpen
+ * True if there is a connection to send on. A TCP socket that the other side has
+ * closed can still be "open" to Qt, so its state is what counts.
+ */
+bool Comms::portOpen(void) const
+{
+    return (serial && serial->isOpen()) || (client.state() == QAbstractSocket::ConnectedState);
+}
+
 /*! \brief Comms::setAnswering
  * Records if the system is answering, and logs a change.
  */
@@ -907,7 +916,7 @@ bool Comms::SendCommand(QString message)
         return false;
     }
     serialBusy = true;
-    if (!serial->isOpen() && !client.isOpen())
+    if (!portOpen())
     {
         if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + " SC Disconnected!",2000);
         else sb->showMessage("SC Disconnected!",2000);
@@ -918,7 +927,7 @@ bool Comms::SendCommand(QString message)
     // A setting for a system that is not answering is sent once, without the long wait
     if(!answering && (lastCheck.elapsed() >= retryInterval)) checkAnswering();
     const bool wait = answering;
-    for(int i=0;i<(wait ? 2 : 1);i++)
+    for(int i=0;(i<(wait ? 2 : 1)) && portOpen();i++)
     {
         processAsyncMessages();
         rb.clear();
@@ -974,7 +983,7 @@ bool Comms::SendCommand(QString message)
         }
     }
     // Here if the message transaction timed out
-    if(wait && !replied && !binaryCapture && !MIPSname.isEmpty()) checkAnswering();
+    if(wait && !replied && portOpen() && !binaryCapture && !MIPSname.isEmpty()) checkAnswering();
     res = message + (answering ? " :Timeout" : " :Not confirmed, no reply");
     if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + ", " + res.toLocal8Bit(),2000);
     else sb->showMessage(res.toLocal8Bit(),2000);
@@ -1015,7 +1024,7 @@ void Comms::waitforline(int timeout)
         while(1)
         {
             readData2RingBuffer();
-            if(rb.numLines() > 0) break;
+            if((rb.numLines() > 0) || !portOpen()) break;
         }
         return;
     }
@@ -1028,7 +1037,7 @@ void Comms::waitforline(int timeout)
     while(timer.elapsed() < timeout)
     {
         readData2RingBuffer();
-        if(rb.numLines() > 0) break;
+        if((rb.numLines() > 0) || !portOpen()) break;     // a TCP connection can close here
     }
 }
 
@@ -1049,7 +1058,7 @@ QString Comms::SendMessage(QString message)
         return "";
     }
     serialBusy = true;
-    if (!serial->isOpen() && !client.isOpen())
+    if (!portOpen())
     {
         if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + " SM Disconnected!",2000);
         else sb->showMessage("SM Disconnected!",2000);
@@ -1062,7 +1071,7 @@ QString Comms::SendMessage(QString message)
         serialBusy = false;
         return "";
     }
-    for(int i=0;i<2;i++)
+    for(int i=0;(i<2) && portOpen();i++)
     {
         processAsyncMessages();
         rb.clear();
@@ -1101,7 +1110,7 @@ QString Comms::SendMessage(QString message)
         }
     }
     // Here if the message transaction timed out
-    if(!replied && !binaryCapture && !MIPSname.isEmpty()) checkAnswering();
+    if(!replied && portOpen() && !binaryCapture && !MIPSname.isEmpty()) checkAnswering();
     res = message + " :Timeout";
     if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + ", " + res.toLocal8Bit(),2000);
     else sb->showMessage(res.toLocal8Bit(),2000);
@@ -1150,7 +1159,7 @@ Comms::ReplyStatus Comms::Transact(const QString &message, QStringList *lines, i
         if(properties != nullptr) properties->Log("Transact is busy!");
         return ReplyTimeout;
     }
-    if (!serial->isOpen() && !client.isOpen())
+    if (!portOpen())
     {
         if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + " TX Disconnected!",2000);
         else sb->showMessage("TX Disconnected!",2000);
@@ -1393,7 +1402,8 @@ void Comms::DisconnectFromMIPS()
        client.close();
        keepAliveTimer->stop();
     }
-    reconnectTimer->stop();     // or it opens a lost serial port again later
+    reconnectTimer->stop();     // or it opens a lost connection again later
+    client.abort();             // a connection attempt that has not finished
     closeSerialPort();
 }
 
@@ -1514,41 +1524,17 @@ void Comms::reopenSerialPort(void)
     serial->setDataTerminalReady(true);
 }
 
-/*! \brief Comms::reopenPort
- * Attempts to re-establish the connection (TCP or serial) after a drop.
+/*! \brief Comms::startReconnect
+ * Starts to reestablish a lost connection, TCP or serial, in the background. It is
+ * tried every 2 seconds, until it works or, if keepTrying is false, for 10 seconds.
  */
-void Comms::reopenPort(void)
+void Comms::startReconnect(bool keepTrying)
 {
-    QElapsedTimer timer;
-
-    if(host != "")
-    {
-        QString hostName;
-        quint16 tcpPort;
-        splitHostPort(host, &hostName, &tcpPort);
-        client_connected = false;
-        client.setSocketOption(QAbstractSocket::KeepAliveOption, 1);
-        client.connectToHost(hostName, tcpPort);
-        sb->showMessage(tr("Connecting..."));
-        timer.start();
-        while(timer.elapsed() < 5000)
-        {
-            QApplication::processEvents();
-            if(client_connected) return;
-        }
-        sb->showMessage(tr("MIPS failed to connect!"));
-        client.abort();
-        client.close();
-        return;
-    }
-    else
-    {
-        releaseModemLines();
-        serial->close();
-        msDelay(250);
-        serial->open(QIODevice::ReadWrite);
-        serial->setDataTerminalReady(true);
-    }
+    keepReconnecting = keepTrying;
+    reconnectTime.start();
+    if(reconnectTimer->isActive()) return;
+    reconnectTimer->start(2000);
+    slotReconnect();
 }
 
 /*! \brief Comms::openSerialPort
@@ -1802,6 +1788,7 @@ void Comms::connected(void)
     if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + tr(" MIPS connected"));
     else sb->showMessage(tr("MIPS connected"));
     client_connected = true;
+    if(reconnectTimer->isActive()) slotReconnect();     // reports it and stops the timer
 }
 
 void Comms::connectedDevice(void)
@@ -1809,6 +1796,7 @@ void Comms::connectedDevice(void)
     client_connected = true;
     keepAliveTimer->start(600000);
     sb->showMessage(MIPSname + tr(" connected"));
+    if(reconnectTimer->isActive()) slotReconnect();
     //GetMIPSnameAndVersion();
 }
 
@@ -1823,12 +1811,23 @@ bool Comms::isConnected(void)
 }
 
 /*! \brief Comms::disconnected
- * Slot: called when the TCP socket connection is lost.
+ * Slot: called when the TCP socket connection is lost, or was closed here. Reconnects
+ * if AutoRestore is enabled in properties, as handleError() does for a serial port.
  */
 void Comms::disconnected(void)
 {
     if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + " Disconnect signaled!",2000);
     else sb->showMessage("Disconnect signaled!!",2000);
+    client_connected = false;
+    // Later, because this can be called from inside a wait for a reply. The socket is
+    // still open only if the other side ended the connection.
+    QTimer::singleShot(0, this, [this]()
+    {
+        if((client.state() != QAbstractSocket::UnconnectedState) || !client.isOpen()) return;
+        client.close();
+        keepAliveTimer->stop();
+        if((properties != nullptr) && properties->AutoRestore && !MIPSname.isEmpty()) startReconnect(true);
+    });
 }
 
 /*! \brief Comms::getline
@@ -1871,11 +1870,41 @@ void Comms::slotKeepAlive(void)
 }
 
 /*! \brief Comms::slotReconnect
- * Slot: attempts to reopen the serial port after a drop, stopping the
+ * Slot: attempts to reopen the connection after a drop, stopping the
  * reconnect timer on success.
  */
 void Comms::slotReconnect(void)
 {
+    if(!keepReconnecting && !isConnected() && (reconnectTime.elapsed() > 10000))
+    {
+        reconnectTimer->stop();
+        if(host != "") client.abort();
+        sb->showMessage(MIPSname + tr(" failed to connect!"));
+        return;
+    }
+    if(host != "")
+    {
+        if(client_connected)
+        {
+            reconnectTimer->stop();
+            keepAliveTimer->start(600000);
+            rb.clear();
+            answering = true;
+            sb->showMessage(MIPSname + tr(" reconnected!"));
+            if(properties != nullptr) properties->Log(MIPSname + " reconnected");
+            return;
+        }
+        // An attempt to reach an address that does not reply can take minutes to fail
+        if((client.state() != QAbstractSocket::UnconnectedState) && (connectTime.elapsed() < 6000)) return;
+        client.abort();
+        QString hostName;
+        quint16 tcpPort;
+        splitHostPort(host, &hostName, &tcpPort);
+        connectTime.start();
+        client.setSocketOption(QAbstractSocket::KeepAliveOption, 1);
+        client.connectToHost(hostName, tcpPort);
+        return;
+    }
     // Queued, not direct: errorOccurred can be emitted from inside
     // waitForReadyRead()/waitForBytesWritten(). A direct handleError() would
     // close the port (deleting Qt's I/O notifier) while that wait is still on
@@ -1884,14 +1913,11 @@ void Comms::slotReconnect(void)
     // has returned.
     connect(serial, &QSerialPort::errorOccurred, this, &Comms::handleError,
             Qt::ConnectionType(Qt::QueuedConnection | Qt::UniqueConnection));
-    if(!serial->isOpen())
-    {
-        serial->open(QIODevice::ReadWrite);
-        serial->setDataTerminalReady(true);
-    }
+    if(!serial->isOpen() && serial->open(QIODevice::ReadWrite)) serial->setDataTerminalReady(true);
     if(serial->isOpen())
     {
         reconnectTimer->stop();
+        answering = true;
         if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + tr(" Serial port reconnected!"));
         else sb->showMessage(tr("Serial port reconnected!"));
     }
@@ -1909,7 +1935,7 @@ bool Comms::ConnectToDevice(const QHostAddress &ip, int port, const QString &nam
 
     MIPSname = name;
     answering = true;
-    // Keep the device's port with the address so reopenPort() reconnects to
+    // Keep the device's port with the address so slotReconnect() connects to
     // the discovered port rather than the default.
     if(ip.protocol() == QAbstractSocket::IPv6Protocol) host = "[" + ip.toString() + "]:" + QString::number(port);
     else host = ip.toString() + ":" + QString::number(port);

@@ -689,3 +689,8 @@
 //	    until it answers. Other systems keep updating. A setting for it is still
 //	    sent, once, and reported as not confirmed. mips.isComms() is false while a
 //	    system is not answering.
+//	29.) Fixed: a lost TCP/IP connection was not noticed, so it was never
+//	    reestablished and mips.isComms() stayed true. Lost connections, TCP/IP and
+//	    USB, are now reestablished in the background, without stopping the other
+//	    systems on the panel. If "Automatically restore connections" is off the
+//	    panel asks, once, and again if it has not worked after 10 seconds.
