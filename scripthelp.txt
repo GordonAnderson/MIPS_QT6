@@ -120,16 +120,16 @@ mips.Load(filename);
 
    This function returns a status string indicating the results of the load operation.
 mips.SystemShutdown();
-   This function is designed to put your system is a safe shutdown state while 
-   saving the operating settings before shutting down. This function will disable 
-   the DCbias voltages by turning off the supply and also set all the RF drive 
-   levels to zero as well as setting ESI voltages to zero.  The system will pause 
-   screen updates for 3 seconds after the function is called.
+   This function is designed to put your system in a safe shutdown state while 
+   saving the operating settings before shutting down. This function will turn off
+   the DC bias supplies and the ESI voltages and set all the RF drive levels to zero, 
+   on child panels too. It works while updates are halted, and stops all other 
+   running scripts. The shutdown is done right after this function returns, use 
+   mips.isShutDown() to wait for it.
 mips.SystemEnable();
    This function will restore the system from a shutdown state. When the system is 
    shutdown all the operating settings are remembered, this function will restore 
-   those operating parameters and enable system operation. The system will pause 
-   screen updates for 3 seconds after the function is called.
+   the outputs that were on.
 mips.Acquire(filepath);
    This function is designed to start a data acquisition and acts similar to 
    pressing the Trigger button on the IFT control box on your control panel. 

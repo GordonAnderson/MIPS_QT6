@@ -401,8 +401,11 @@ Panel:
    •    TextLabel,this is a label,font,x,y
    •    ImageBox,filename,width,height,x,y
    •    Shutdown,button name,x,y adds a System shutdown button. Pressing it turns off
-        the DC bias supplies, ESI, RF drive and ARB channels. Press it again to
-        restore them.
+        the DC bias supplies, ESI, RF drive and ARB channels, on child panels too,
+        stops running scripts and aborts a QSCAN. Press it again to restore the
+        outputs that were on. DAC channels are left as they are, see ShutdownValue.
+   •    ShutdownValue,value after a DACchannel or a LineEdit Ccontrol is the value a
+        shutdown sets it to.
    •    SaveLoad,save name,load name,x,y adds buttons that save and restore all your
         settings.
    •    MIPScomms,x,y adds a button that lets you send commands to a MIPS system.
