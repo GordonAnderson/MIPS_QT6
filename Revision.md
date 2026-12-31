@@ -667,7 +667,7 @@
 //	    done right away, not as part of the update cycle, and aborts a QSCAN.
 //	    Enable followed by shutdown, before either was done, left the system on;
 //	    the last request now wins. The button changes when the commands have been
-//	    sent. The message names any system that is not connected. The SHUTDOWN
+//	    sent. The message names any system that does not answer. The SHUTDOWN
 //	    and RESTORE commands could crash a panel with no shutdown button.
 //	25.) System shutdown now covers child panels, open or not, and turns off the DC
 //	    bias supply of systems that have DC bias channels on the panel but no

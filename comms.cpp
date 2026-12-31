@@ -877,7 +877,7 @@ bool Comms::SendCommand(QString message)
         }
         if (client.isOpen()) client.write(message.toLocal8Bit());
         if(message.length() > 100) waitforline(3000);
-        else waitforline(1000);
+        else waitforline(replyTimeout);
         while(rb.numLines() >= 1)
         {
             res = rb.getline(&hasacknak);
@@ -1004,7 +1004,7 @@ QString Comms::SendMessage(QString message)
         }
         if (client.isOpen()) client.write(message.toLocal8Bit());
         if(message.length() > 100) waitforline(3000);
-        else waitforline(1000);
+        else waitforline(replyTimeout);
         while(rb.numLines() >= 1)
         {
             res = rb.getline(&hasacknak);

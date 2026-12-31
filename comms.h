@@ -120,6 +120,7 @@ public:
     QString getAsyncMessage(void);
     void    ARBupload(QString Faddress, QString FileName);
     bool    isConnected(void);
+    int     replyTimeout = 1000;    //!< mS to wait for a reply, each command is tried twice.
     bool    isBusy(void) const { return serialBusy; }   //!< True while a reply is awaited.
     void    readAvailableData2RingBuffer(void);
     QString getline(void);

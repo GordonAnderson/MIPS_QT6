@@ -3058,6 +3058,14 @@ void ControlPanel::applyShutdown(void)
     foreach(Comms *comms, Systems) comms->SendString("SMOD,LOC\n");
     msDelay(100);
     foreach(Comms *comms, Systems) comms->rb.clear();
+    // A connection can look open when the system no longer answers. Its commands are
+    // still sent, but without the long waits that would hold up the other systems.
+    foreach(Comms *comms, Systems)
+        if(!comms->isConnected() || comms->SendMess("GNAME\n").isEmpty())
+        {
+            if(!missing.contains(comms->MIPSname)) missing.append(comms->MIPSname);
+            comms->replyTimeout = 50;
+        }
     shutdownOutputs(supplyOn);
     // Systems with DC bias channels but no control for the supply on these panels
     biasSystems(bias);
@@ -3066,9 +3074,9 @@ void ControlPanel::applyShutdown(void)
         if(readSupply(comms, supplyOn) && !suppliesOff.contains(comms)) suppliesOff.append(comms);
         comms->SendCommand("SDCPWR,OFF\n");
     }
-    foreach(Comms *comms, Systems) if(!comms->isConnected()) missing.append(comms->MIPSname);
+    foreach(Comms *comms, Systems) comms->replyTimeout = 1000;
     QString message = "System shutdown, " + QDateTime().currentDateTime().toString();
-    if(!missing.isEmpty()) message += ". NOT shut down, no connection: " + missing.join(", ");
+    if(!missing.isEmpty()) message += ". NOT CONFIRMED, no reply from: " + missing.join(", ");
     if(statusBar != nullptr) statusBar->showMessage(message);
     if(properties != nullptr) properties->Log(missing.isEmpty() ? QString("System Shutdown") : message);
 }
