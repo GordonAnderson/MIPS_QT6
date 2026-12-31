@@ -134,6 +134,7 @@ public:
 private:
     // System shutdown and enable
     void          requestPower(bool enable);
+    void          showSilentSystems(void);
     void          schedulePower(int ms);
     void          processPower(void);
     void          applyShutdown(void);
@@ -235,6 +236,7 @@ private:
     bool                    RestoreFlag;              //!< The same for enable. A shutdown request clears it.
     bool                    shutdownByParent = false; //!< Child panel: shut down from the panel that opened it.
     QList<Comms *>          suppliesOff;              //!< DC bias supplies turned off that no control here turns on again.
+    QString                 silentSystems;            //!< Names in the "not answering" message.
     bool                    powerScheduled = false;   //!< processPower() is about to be called.
     bool                    powerWaiting = false;     //!< processPower() had to wait, powerWait is running.
     QElapsedTimer           powerWait;

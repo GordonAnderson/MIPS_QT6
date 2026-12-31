@@ -822,6 +822,65 @@ QString Comms::getAsyncMessage(void)
     return res;
 }
 
+// =============================================================================
+// Systems that stop answering
+//
+// SendCommand() and SendMessage() run on the GUI thread and wait up to 2 seconds for
+// a reply. A panel reads many values each update, so a system that did not answer
+// froze the application. When a command, tried twice, and then a short check all get
+// no reply at all, the system is marked as not answering. From then on nothing is
+// read from it, except for the check, every 2 seconds, until it replies.
+// =============================================================================
+
+/*! \brief Comms::setAnswering
+ * Records if the system is answering, and logs a change.
+ */
+void Comms::setAnswering(bool ok)
+{
+    if(answering == ok) return;
+    answering = ok;
+    QString msg = MIPSname + (ok ? tr(" is answering again") : tr(" is not answering"));
+    sb->showMessage(msg);
+    if(properties != nullptr) properties->Log(msg);
+}
+
+/*! \brief Comms::drainReplies
+ * Reads until nothing has come in for 50 mS. A system that was only busy answers
+ * everything it was sent, and those replies must not be taken for later ones.
+ */
+void Comms::drainReplies(void)
+{
+    QElapsedTimer total, quiet;
+
+    total.start();
+    quiet.start();
+    while((quiet.elapsed() < 50) && (total.elapsed() < 1000))
+    {
+        rb.clear();
+        readData2RingBuffer();
+        if(rb.numLines() > 0) quiet.restart();
+    }
+    rb.clear();
+}
+
+/*! \brief Comms::checkAnswering
+ * Asks the system for its name, with a short wait. Any line that comes in, also a late
+ * reply to an earlier command, shows that it is there. Called with serialBusy set.
+ */
+bool Comms::checkAnswering(void)
+{
+    lastCheck.start();
+    processAsyncMessages();
+    rb.clear();
+    if(serial->isOpen()) serial->write("GNAME\n");
+    if(client.isOpen())  client.write("GNAME\n");
+    waitforline(checkTimeout);
+    bool ok = rb.numLines() > 0;
+    if(ok) drainReplies();
+    setAnswering(ok);
+    return ok;
+}
+
 /*! \brief Comms::SendCommand (named overload)
  * Sends a command to MIPS only if the name matches this instance's MIPSname.
  */
@@ -840,6 +899,7 @@ bool Comms::SendCommand(QString message)
 {
     QString res;
     bool    hasacknak=false;
+    bool    replied=false;
 
     if(serialBusy)
     {
@@ -855,7 +915,10 @@ bool Comms::SendCommand(QString message)
         return true;
     }
     if(client.isOpen()) keepAliveTimer->setInterval(600000);
-    for(int i=0;i<2;i++)
+    // A setting for a system that is not answering is sent once, without the long wait
+    if(!answering && (lastCheck.elapsed() >= retryInterval)) checkAnswering();
+    const bool wait = answering;
+    for(int i=0;i<(wait ? 2 : 1);i++)
     {
         processAsyncMessages();
         rb.clear();
@@ -876,11 +939,21 @@ bool Comms::SendCommand(QString message)
             else serial->write(message.toLocal8Bit());
         }
         if (client.isOpen()) client.write(message.toLocal8Bit());
-        if(message.length() > 100) waitforline(3000);
-        else waitforline(replyTimeout);
+        if(!wait) waitforline(100);
+        else if(message.length() > 100) waitforline(3000);
+        else waitforline(1000);
+        if(rb.numLines() > 0) replied = true;
         while(rb.numLines() >= 1)
         {
             res = rb.getline(&hasacknak);
+            if(!wait)
+            {
+                // It is back. This can be the reply to something older, so it says
+                // nothing about this command.
+                drainReplies();
+                setAnswering(true);
+                break;
+            }
             if((mrb != nullptr) && (hasacknak == false))
             {
                 // If there is a message ring buffer, put the response into it
@@ -901,7 +974,8 @@ bool Comms::SendCommand(QString message)
         }
     }
     // Here if the message transaction timed out
-    res = message + " :Timeout";
+    if(wait && !replied && !binaryCapture && !MIPSname.isEmpty()) checkAnswering();
+    res = message + (answering ? " :Timeout" : " :Not confirmed, no reply");
     if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + ", " + res.toLocal8Bit(),2000);
     else sb->showMessage(res.toLocal8Bit(),2000);
     serialBusy = false;
@@ -967,6 +1041,7 @@ QString Comms::SendMessage(QString message)
 {
     QString res;
     bool    hasacknak=false;
+    bool    replied=false;
 
     if(serialBusy)
     {
@@ -982,6 +1057,11 @@ QString Comms::SendMessage(QString message)
         return "";
     }
     if(client.isOpen()) keepAliveTimer->setInterval(600000);
+    if(!answering && ((lastCheck.elapsed() < retryInterval) || !checkAnswering()))
+    {
+        serialBusy = false;
+        return "";
+    }
     for(int i=0;i<2;i++)
     {
         processAsyncMessages();
@@ -1004,7 +1084,8 @@ QString Comms::SendMessage(QString message)
         }
         if (client.isOpen()) client.write(message.toLocal8Bit());
         if(message.length() > 100) waitforline(3000);
-        else waitforline(replyTimeout);
+        else waitforline(1000);
+        if(rb.numLines() > 0) replied = true;
         while(rb.numLines() >= 1)
         {
             res = rb.getline(&hasacknak);
@@ -1020,6 +1101,7 @@ QString Comms::SendMessage(QString message)
         }
     }
     // Here if the message transaction timed out
+    if(!replied && !binaryCapture && !MIPSname.isEmpty()) checkAnswering();
     res = message + " :Timeout";
     if(!MIPSname.isEmpty()) sb->showMessage(MIPSname + ", " + res.toLocal8Bit(),2000);
     else sb->showMessage(res.toLocal8Bit(),2000);
@@ -1264,6 +1346,7 @@ bool Comms::ConnectToMIPS()
 
     if(client.isOpen() || serial->isOpen()) return true;    // already connected, keep the name
     MIPSname = "";
+    answering = true;
 
     if(host != "")
     {
@@ -1825,6 +1908,7 @@ bool Comms::ConnectToDevice(const QHostAddress &ip, int port, const QString &nam
     if (client.isOpen() || serial->isOpen()) return false;
 
     MIPSname = name;
+    answering = true;
     // Keep the device's port with the address so reopenPort() reconnects to
     // the discovered port rather than the default.
     if(ip.protocol() == QAbstractSocket::IPv6Protocol) host = "[" + ip.toString() + "]:" + QString::number(port);

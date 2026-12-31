@@ -682,3 +682,10 @@
 //	    its child panels, which could turn outputs on again. CallOnUpdate scripts
 //	    start again on the next update. A script that calls mips.SystemShutdown()
 //	    keeps running, the others are stopped.
+//	28.) Fixed: the application froze, up to 36 seconds at a time, when a MIPS
+//	    system on a control panel stopped answering. After one command that gets
+//	    no reply, and a short check, the system is marked as not answering. The
+//	    panel says so, nothing is read from it, and it is checked every 2 seconds
+//	    until it answers. Other systems keep updating. A setting for it is still
+//	    sent, once, and reported as not confirmed. mips.isComms() is false while a
+//	    system is not answering.

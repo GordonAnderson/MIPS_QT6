@@ -20,6 +20,7 @@
 #include <QMessageBox>
 #include <QObject>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QApplication>
 #include <QtNetwork/QTcpSocket>
 #include <QFileInfo>
@@ -120,7 +121,7 @@ public:
     QString getAsyncMessage(void);
     void    ARBupload(QString Faddress, QString FileName);
     bool    isConnected(void);
-    int     replyTimeout = 1000;    //!< mS to wait for a reply, each command is tried twice.
+    bool    isAnswering(void) const { return answering; }   //!< False after a command and a check had no reply.
     bool    isBusy(void) const { return serialBusy; }   //!< True while a reply is awaited.
     void    readAvailableData2RingBuffer(void);
     QString getline(void);
@@ -154,6 +155,15 @@ public:
     QTimer *keepAliveTimer;
 
 private:
+    //! How often a system that does not answer is asked again, and for how long (mS).
+    static const int retryInterval = 2000;
+    static const int checkTimeout  = 250;
+    bool    checkAnswering(void);
+    void    setAnswering(bool ok);
+    void    drainReplies(void);
+    bool          answering = true;
+    QElapsedTimer lastCheck;
+
     void    msDelay(int ms);
     bool    serialBusy = false;
     bool    readReadyBusy = false;

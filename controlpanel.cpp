@@ -1463,16 +1463,32 @@ QString ControlPanel::applicationFolder(void)
     return QApplication::applicationFilePath().left(i);
 }
 
+/*! \brief ControlPanel::showSilentSystems
+ * Shows in the status bar which systems are not answering. The message comes back
+ * when a shorter lived one has been cleared.
+ */
+void ControlPanel::showSilentSystems(void)
+{
+    if((statusBar == nullptr) || (parentCP != nullptr)) return;
+    QStringList names;
+    foreach(Comms *comms, Systems)
+        if(comms->isConnected() && !comms->isAnswering() && !names.contains(comms->MIPSname)) names.append(comms->MIPSname);
+    QString now = names.join(", ");
+    if(!now.isEmpty() && ((now != silentSystems) || statusBar->currentMessage().isEmpty()))
+        statusBar->showMessage("NOT ANSWERING: " + now + ". Values shown for it are old, checking every 2 seconds");
+    if(now.isEmpty() && !silentSystems.isEmpty()) statusBar->showMessage(silentSystems + " answering again", 5000);
+    silentSystems = now;
+}
+
 /*! \brief ControlPanel::isComms
- * This function checks if all the MIPS systems are connected.
- * It returns true if all systems are connected, otherwise false.
+ * This function checks if all the MIPS systems are connected and answering.
  */
 bool ControlPanel::isComms(void)
 {
     if(Systems.count() == 0) return false;
     for(int i=0;i<Systems.count();i++)
     {
-        if(!Systems[i]->isConnected()) return false;
+        if(!Systems[i]->isConnected() || !Systems[i]->isAnswering()) return false;
     }
     return true;
 }
@@ -2275,6 +2291,7 @@ void ControlPanel::UpdateStateMachine(void)
         // Look for any broken connections and warn the user.
         // Also allow user to try and reconnect.
         isUpdating = true;
+        showSilentSystems();
         res.clear();
         for(i=0;i<Systems.count();i++)
         {
@@ -3059,13 +3076,10 @@ void ControlPanel::applyShutdown(void)
     msDelay(100);
     foreach(Comms *comms, Systems) comms->rb.clear();
     // A connection can look open when the system no longer answers. Its commands are
-    // still sent, but without the long waits that would hold up the other systems.
+    // still sent, and Comms does not wait long for the replies.
     foreach(Comms *comms, Systems)
         if(!comms->isConnected() || comms->SendMess("GNAME\n").isEmpty())
-        {
             if(!missing.contains(comms->MIPSname)) missing.append(comms->MIPSname);
-            comms->replyTimeout = 50;
-        }
     shutdownOutputs(supplyOn);
     // Systems with DC bias channels but no control for the supply on these panels
     biasSystems(bias);
@@ -3074,7 +3088,6 @@ void ControlPanel::applyShutdown(void)
         if(readSupply(comms, supplyOn) && !suppliesOff.contains(comms)) suppliesOff.append(comms);
         comms->SendCommand("SDCPWR,OFF\n");
     }
-    foreach(Comms *comms, Systems) comms->replyTimeout = 1000;
     QString message = "System shutdown, " + QDateTime().currentDateTime().toString();
     if(!missing.isEmpty()) message += ". NOT CONFIRMED, no reply from: " + missing.join(", ");
     if(statusBar != nullptr) statusBar->showMessage(message);
