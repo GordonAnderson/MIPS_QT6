@@ -145,6 +145,7 @@ private:
     bool          powerPending(void);
     bool          quadCapturing(bool abort);
     bool          timingDownloading(void);
+    bool          interruptScripts(const QObject *except);
     QObject      *scriptCaller(void);
     ControlPanel *topPanel(void);
 
@@ -226,6 +227,7 @@ private:
     int                     UpdateHoldOff;
     int                     SerialWatchDog;
     bool                    UpdateStop;
+    bool                    MIPScommsOpen = false;    //!< The MIPS comms dialog has the updates halted.
     bool                    isUpdating = false;
     bool                    closing = false;          //!< Set by stopScripts(), stops the update cycle.
     bool                    closeAbortSent = false;   //!< stopScripts() has aborted the QSCAN in progress.
@@ -236,6 +238,7 @@ private:
     bool                    powerScheduled = false;   //!< processPower() is about to be called.
     bool                    powerWaiting = false;     //!< processPower() had to wait, powerWait is running.
     QElapsedTimer           powerWait;
+    bool                    scriptsStopped = false;   //!< The shutdown in progress has stopped a script.
     QPointer<QObject>       powerCaller;              //!< The script engine that asked for the shutdown, if any.
     bool                    StartMIPScomms;
     bool                    firstCall = true;

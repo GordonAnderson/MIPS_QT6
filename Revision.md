@@ -678,3 +678,7 @@
 //	26.) Added the cfg command ShutdownValue,value. It follows a DACchannel or a
 //	    LineEdit Ccontrol, and is what a shutdown sets it to. Without it a
 //	    shutdown leaves DAC channels and Ccontrol settings as they are.
+//	27.) System shutdown now stops the scripts that are running on the panel and
+//	    its child panels, which could turn outputs on again. CallOnUpdate scripts
+//	    start again on the next update. A script that calls mips.SystemShutdown()
+//	    keeps running, the others are stopped.

@@ -2261,6 +2261,7 @@ void ControlPanel::UpdateStateMachine(void)
             mc = new MIPScomms(0,Systems);
             mc->show();
             UpdateStop = true;
+            MIPScommsOpen = true;
             connect(mc, &MIPScomms::DialogClosed, this, &ControlPanel::CloseMIPScomms);
             StartMIPScomms = false;
             UpdateStop = true;
@@ -2979,10 +2980,36 @@ bool ControlPanel::timingDownloading(void)
     return false;
 }
 
+/*! \brief ControlPanel::interruptScripts
+ * Stops the scripts on this panel and its child panels, except the one that runs on
+ * the given engine. Returns true if one of them has not stopped yet.
+ */
+bool ControlPanel::interruptScripts(const QObject *except)
+{
+    bool running = false;
+
+    foreach(Script *scrpt, scriptObj)
+        if(scrpt->isRunning() && !scrpt->hasEngine(except)) { scrpt->interrupt(); running = true; }
+    foreach(ScriptButton *button, ScripButtons)
+        if(button->isRunning() && !button->hasEngine(except)) { button->interrupt(); running = true; }
+    if((scriptconsole != nullptr) && scriptconsole->isRunning() && !scriptconsole->hasEngine(except))
+    {
+        scriptconsole->interrupt();
+        running = true;
+    }
+    foreach(Cpanel *child, Cpanels) if(child->cp->interruptScripts(except)) running = true;
+    return running;
+}
+
 /*! \brief ControlPanel::processPower
  * Carries out the requested shutdown or enable. Tries again shortly if a MIPS system
  * is in the middle of something that would lose the commands: a QSCAN, which a
  * shutdown aborts, a timing table or a file.
+ *
+ * A shutdown stops all scripts first, except the one that asked for it, so that none
+ * of them turns an output on again. A script that does not stop within a second, for
+ * example one with a question on the screen, does not hold up the shutdown; it stops
+ * before its next command.
  */
 void ControlPanel::processPower(void)
 {
@@ -2998,10 +3025,20 @@ void ControlPanel::processPower(void)
         top->quadCapturing(true);
         powerWait.start();
     }
+    if(ShutdownFlag && top->interruptScripts(powerCaller))
+    {
+        scriptsStopped = true;
+        if(powerWait.elapsed() < 1000) wait = true;
+    }
     if(top->timingDownloading()) wait = true;
     foreach(Comms *comms, Systems) if(comms->isBusy()) wait = true;
     if(wait) { schedulePower(20); return; }
     powerWaiting = false;
+
+    // A script that was stopped can have left the updates halted
+    if(scriptsStopped && (powerCaller == nullptr) && !top->MIPScommsOpen) top->UpdateStop = false;
+    if(scriptsStopped && (properties != nullptr)) properties->Log("Scripts stopped by system shutdown");
+    scriptsStopped = false;
 
     if(ShutdownFlag) applyShutdown();
     if(RestoreFlag)  applyRestore();
@@ -3172,6 +3209,7 @@ void ControlPanel::pbLoad(void)
  */
 void ControlPanel::CloseMIPScomms(void)
 {
+    MIPScommsOpen = false;
     UpdateStop = false;
 }
 

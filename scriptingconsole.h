@@ -185,6 +185,7 @@ public:
     QString     ProcessCommand(QString cmd);
     void        interrupt(void) { engine->setInterrupted(true); }
     bool        isRunning(void) { return engine->isRunning; }
+    bool        hasEngine(const QObject *e)  { return engine == e; }
     Properties  *properties;
     QStatusBar  *sb;
     QString     scriptName;
@@ -222,6 +223,7 @@ public:
     void RunScript(void);
     void interrupt(void) { engine->setInterrupted(true); }
     bool isRunning(void) { return engine->isRunning; }
+    bool hasEngine(const QObject *e)  { return engine == e; }
     ~ScriptingConsole();
     Properties *properties;
 
@@ -263,6 +265,7 @@ public:
     QString          ProcessCommand(QString cmd);
     void             interrupt(void) { engine->setInterrupted(true); }
     bool             isRunning(void) { return engine->isRunning; }
+    bool             hasEngine(const QObject *e)  { return engine == e; }
     QString          Title;
     QString          FileName;
     int              X, Y;
