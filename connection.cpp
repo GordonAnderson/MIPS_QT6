@@ -233,6 +233,7 @@ void MIPS::FindAllMIPSsystems(void)
         {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
             cp = new Comms(settings,"",ui->statusBar);
+            cp->setProperties(properties);
             cp->setHost(ui->comboMIPSnetNames->itemText(j));
             if(cp->ConnectToMIPS())
             {
