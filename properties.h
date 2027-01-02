@@ -54,6 +54,7 @@ public:
 
     // Behaviour flags
     bool SearchAMPS;
+    bool SearchUSB;         // Search the USB ports also when there is a TCP/IP list
     bool AutoFileName;
     bool AutoConnect;
     bool AutoRestore;

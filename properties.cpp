@@ -8,7 +8,7 @@
 // Settings managed:
 //   DataFilePath, MethodesPath, ScriptPath, LoadControlPanel, FileName,
 //   MinMIPS, UpdateSecs, LogFile, SysFontSize, AMPSbaud, SearchAMPS,
-//   AutoFileName, AutoConnect, AutoRestore, MIPS_TCPIP (list)
+//   SearchUSB, AutoFileName, AutoConnect, AutoRestore, MIPS_TCPIP (list)
 //
 // setSystemFontSize() applies the font globally on macOS (point size) and
 // Windows/Linux (Tahoma at the specified size).
@@ -118,6 +118,7 @@ void Properties::UpdateVars(void)
     sysFontSize      = ui->leSysFontSize->text();
     AMPSbaud         = ui->leAMPSbaud->text();
     SearchAMPS       = ui->chkSearchAMPS->isChecked();
+    SearchUSB        = ui->chkSearchUSB->isChecked();
     AutoConnect      = ui->chkAutoConnect->isChecked();
     AutoRestore      = ui->chkAutoRestore->isChecked();
     AutoFileName     = ui->chkAutoFileName->isChecked();
@@ -216,6 +217,7 @@ bool Properties::Save(QString fileName)
         stream << "SysFontSize,"      + sysFontSize      + "\n";
         stream << "AMPSbaud,"         + AMPSbaud         + "\n";
         stream << "SearchAMPS,"       + QString(SearchAMPS       ? "TRUE" : "FALSE") + "\n";
+        stream << "SearchUSB,"        + QString(SearchUSB        ? "TRUE" : "FALSE") + "\n";
         stream << "AutoFileName,"     + QString(AutoFileName     ? "TRUE" : "FALSE") + "\n";
         stream << "AutoConnect,"      + QString(AutoConnect      ? "TRUE" : "FALSE") + "\n";
         stream << "AutoRestore,"      + QString(AutoRestore      ? "TRUE" : "FALSE") + "\n";
@@ -266,6 +268,7 @@ bool Properties::Load(QString fileName)
                 else if(r[0] == "SysFontSize")       ui->leSysFontSize->setText(r[1]);
                 else if(r[0] == "AMPSbaud")          ui->leAMPSbaud->setText(r[1]);
                 else if(r[0] == "SearchAMPS")        ui->chkSearchAMPS->setChecked(r[1]   == "TRUE");
+                else if(r[0] == "SearchUSB")         ui->chkSearchUSB->setChecked(r[1]    == "TRUE");
                 else if(r[0] == "AutoFileName")      ui->chkAutoFileName->setChecked(r[1] == "TRUE");
                 else if(r[0] == "AutoConnect")       ui->chkAutoConnect->setChecked(r[1]  == "TRUE");
                 else if(r[0] == "AutoRestore")       ui->chkAutoRestore->setChecked(r[1]  == "TRUE");

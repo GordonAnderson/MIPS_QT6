@@ -705,3 +705,7 @@
 //	    to SMOD,LOC was not read and was taken for the reply to the next command.
 //	    It is now read. A NAK, the system is already in local mode, is not an
 //	    error and is no longer shown when a system is back after a shutdown.
+//	33.) Added the property "Search USB and TCP/IP list". When checked, Find MIPS and
+//	    Connect, and auto connect, find the systems on USB as well as those in the
+//	    TCP/IP list, so a control panel can use both. It is off by default, then the
+//	    USB ports are only searched when the list is empty, as before.

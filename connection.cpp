@@ -226,7 +226,8 @@ void MIPS::FindAllMIPSsystems(void)
     Systems.clear();
 
     // If there are a defined list of net names or IP addresses
-    // then use them and do not search for USB connected systems
+    // then use them and do not search for USB connected systems,
+    // unless "Search USB and TCP/IP list" is checked in properties
     if(ui->comboMIPSnetNames->count() > 0)
     {
         for(int j=0;j<ui->comboMIPSnetNames->count();j++)
@@ -246,7 +247,7 @@ void MIPS::FindAllMIPSsystems(void)
             }
         }
     }
-    else
+    if((ui->comboMIPSnetNames->count() == 0) || ((properties != nullptr) && properties->SearchUSB))
     {
         int i = settings->numberOfPorts();
         settings->fillPortsInfo();

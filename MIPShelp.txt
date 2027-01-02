@@ -42,7 +42,8 @@ System
    are found and then you can select the system you want to interact with. The
    selection box will list the MIPS controllers found by name. If the MIPS host
    name selection box has system IPs or names listed then this information will
-   be used to make the connections.
+   be used to make the connections, and the com ports are not scanned. To connect
+   to both, check “Search USB and TCP/IP list” in the properties dialog box.
 ADC
    The Arduino Due has several ADC channels that can be used for data collection.
    If your system has an ADC BNC on the rear panel then this tab will allow you

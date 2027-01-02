@@ -164,6 +164,22 @@
      <string>Search for AMPS, AMS baud rate</string>
     </property>
    </widget>
+   <widget class="QCheckBox" name="chkSearchUSB">
+    <property name="geometry">
+     <rect>
+      <x>290</x>
+      <y>87</y>
+      <width>221</width>
+      <height>20</height>
+     </rect>
+    </property>
+    <property name="toolTip">
+     <string>Find MIPS and Connect searches the USB ports as well as the systems in the TCP/IP list. If not checked, the USB ports are only searched when the list is empty.</string>
+    </property>
+    <property name="text">
+     <string>Search USB and TCP/IP list</string>
+    </property>
+   </widget>
    <widget class="QLineEdit" name="leAMPSbaud">
     <property name="geometry">
      <rect>

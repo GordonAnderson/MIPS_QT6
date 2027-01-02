@@ -164,7 +164,7 @@ network connected systems.</string>
 
 1.) Manually select a MIPS system by selecting a serial port using the Configure port button to select port and parameters and then pressing the Connect to MIPS button. If a name is entered into the MIPS host name box then this displayed name will be used to make a network connection, leave this box blank to make a USB serial port connection.
 
-2.) Press the Find MIPS and Connect button and this application will search for all connected MIPS systems and establish connections. If more that one system is found you will see a selection box that will allow you to toggle between MIPS systems. Additionally you can enter multiple network names for connected MIPS system and this application will connect to all the systems if found. Make sure the host name box is empty to use the USB serial ports.
+2.) Press the Find MIPS and Connect button and this application will search for all connected MIPS systems and establish connections. If more that one system is found you will see a selection box that will allow you to toggle between MIPS systems. Additionally you can enter multiple network names for connected MIPS system and this application will connect to all the systems if found. Make sure the host name box is empty to use the USB serial ports, or check Search USB and TCP/IP list in Properties to use both.
 
 Please note, the Program MIPS function will only work with a single serial connection to a MIPS system.
 
