@@ -12,6 +12,10 @@ host connects to it over TCP, and your control panels use it beside your MIPS sy
 
 Needs Python 3.8 or later. There is nothing to install.
 
+Each plugin keeps its own copy of `mips_plugin.py`, so a new version can't break one that
+works. The version is near the top of the file and is shown when a plugin starts. The latest
+is in [the MIPS_QT6 repository](https://github.com/GordonAnderson/MIPS_QT6/tree/dev/examples/Plugin_Template).
+
 ## Try the example
 
 1. In a terminal, in this folder: `python3 example_plugin.py` (Windows: `py example_plugin.py`)

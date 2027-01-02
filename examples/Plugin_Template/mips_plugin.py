@@ -34,6 +34,8 @@ import threading
 import time
 import traceback
 
+__version__ = "1.0"     # of this library. The master copy is in the MIPS_QT6 repository.
+
 ACK, NAK = b"\x06", b"\x15?\r\n"
 
 
@@ -145,7 +147,7 @@ class Plugin:
         for seconds, function in self.periodic:
             threading.Thread(target=self.repeat, args=(stop, seconds, function),
                              daemon=True).start()
-        self.log(f"{self.title}, version {self.version}")
+        self.log(f"{self.title}, version {self.version} (mips_plugin {__version__})")
         self.log(f"{self.name} is at {args.host}:{args.port}. Ctrl-C to stop.")
         try:
             server.serve_forever()
