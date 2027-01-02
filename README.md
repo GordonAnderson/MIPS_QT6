@@ -159,6 +159,13 @@ help while editing the file.
 
 [`examples/MIPS_Demo`](examples/MIPS_Demo) has the same panel in both versions.
 
+### Plugins
+
+A plugin is a program that looks like a MIPS system to the app and connects over
+TCP/IP, so a control panel can use your own device or code beside MIPS systems.
+[`examples/Plugin_Template`](examples/Plugin_Template) has a Python library, a
+template and its control panel, and the message format for other languages.
+
 See the [User Manual](https://github.com/GordonAnderson/MIPS-Resources) for
 the complete `.cfg` syntax and scripting API reference.
 

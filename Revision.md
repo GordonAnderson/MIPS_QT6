@@ -709,3 +709,6 @@
 //	    Connect, and auto connect, find the systems on USB as well as those in the
 //	    TCP/IP list, so a control panel can use both. It is off by default, then the
 //	    USB ports are only searched when the list is empty, as before.
+//	34.) Added a template for plugins, in examples/Plugin_Template. A plugin is a
+//	    program, in Python or another language, that looks like a MIPS system and
+//	    connects over TCP/IP. The app itself did not change for this.
