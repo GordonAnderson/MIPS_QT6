@@ -700,3 +700,8 @@
 //	31.) Fixed: systems connected from the TCP/IP list were not told the properties, so
 //	    they did not restore a lost connection by themselves while panel updates
 //	    were halted, and their messages were not logged.
+//	32.) Fixed: after a System shutdown over TCP/IP, System enable could set a value
+//	    to its readback, 100.5 for example, and not to the setting, 100. The reply
+//	    to SMOD,LOC was not read and was taken for the reply to the next command.
+//	    It is now read. A NAK, the system is already in local mode, is not an
+//	    error and is no longer shown when a system is back after a shutdown.

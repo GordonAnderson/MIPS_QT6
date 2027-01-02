@@ -3096,10 +3096,10 @@ void ControlPanel::applyShutdown(void)
     QHash<Comms *, QStringList *> sent;
 
     ShutdownFlag = false;
-    // Make sure all MIPS systems are in local mode
-    foreach(Comms *comms, Systems) comms->SendString("SMOD,LOC\n");
-    msDelay(100);
-    foreach(Comms *comms, Systems) comms->rb.clear();
+    // Make sure all MIPS systems are in local mode. A system that already is replies with
+    // a NAK, that is not an error. The reply must be read here, or over TCP it is taken for
+    // the reply to the next command.
+    foreach(Comms *comms, Systems) comms->Transact("SMOD,LOC\n", nullptr, comms->isAnswering() ? 1000 : 100, 100);
     // A connection can look open when the system no longer answers. Its commands are
     // still sent, and Comms does not wait long for the replies.
     foreach(Comms *comms, Systems)
@@ -3147,7 +3147,7 @@ void ControlPanel::resendShutdown(void)
     {
         // Comms does not wait for a system that is not answering, it checks it every 2 seconds
         if(comms->isBusy() || !comms->isConnected() || comms->SendMess("GNAME\n").isEmpty()) continue;
-        comms->SendCommand("SMOD,LOC\n");
+        comms->Transact("SMOD,LOC\n", nullptr, 1000, 100);     // NAK if already in local mode
         foreach(QString command, unconfirmed.value(comms)) comms->SendCommand(command);
         if(!comms->isConnected() || !comms->isAnswering()) continue;    // gone again
         unconfirmed.remove(comms);
